@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>PieceKeeper</title>
+    <script>
+      // Theme resolution before first paint (spec §10): saved theme, then OS
+      // preference mapped to the preferred dark variant, then light.
+      (function () {
+        var preferredDark =
+          localStorage.getItem("piecekeeper-dark-variant") === "amoled"
+            ? "amoled"
+            : "dark";
+        var saved = localStorage.getItem("piecekeeper-theme");
+        var theme =
+          saved === "light" || saved === "dark" || saved === "amoled"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? preferredDark
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("piecekeeper-theme", theme);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,97 @@
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.staticfiles import StaticFiles
+
+from app.core.config import get_settings
+from app.core.db import get_session_factory
+from app.core.version import get_version
+from app.modules.auth.schemas import UserCreate, UserRead, UserUpdate
+
+
+class SPAStaticFiles(StaticFiles):
+    """Static file serving with history-mode SPA fallback to index.html."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            response = await super().get_response(path, scope)
+        except StarletteHTTPException:
+            response = None
+        if getattr(response, "status_code", 404) == 404:
+            return await super().get_response("index.html", scope)
+        return response
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    if not settings.jwt_secret:
+        raise RuntimeError("JWT_SECRET must be set (compose .env or environment)")
+    app = FastAPI(
+        title="PieceKeeper API",
+        version=get_version() or "0.0.0",
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    @app.get("/health", summary="Liveness and database readiness")
+    async def health() -> JSONResponse:
+        try:
+            async with get_session_factory()() as session:
+                await session.execute(text("SELECT 1"))
+        except Exception:
+            return JSONResponse({"status": "unhealthy"}, status_code=503)
+        return JSONResponse({"status": "ok"})
+
+    @app.get(
+        "/api/version",
+        summary="App version (spec: VERSION file is the source of truth)",
+    )
+    async def version() -> dict[str, str]:
+        return {"version": get_version()}
+
+    # Routers are assembled here to keep module __init__ files import-free
+    # (avoids auth.deps -> auth.manager -> workspace.service import cycles).
+    from app.modules.auth.deps import fastapi_users
+    from app.modules.auth.router import router as auth_router
+    from app.modules.workspace.router import router as workspace_router
+
+    app.include_router(auth_router, prefix="/api/v1/auth")
+    app.include_router(
+        fastapi_users.get_register_router(UserRead, UserCreate),
+        prefix="/api/v1/auth",
+    )
+    app.include_router(
+        fastapi_users.get_users_router(UserRead, UserUpdate),
+        prefix="/api/v1/users",
+    )
+    app.include_router(workspace_router, prefix="/api/v1")
+
+    _mount_spa(app)
+    return app
+
+
+def _mount_spa(app: FastAPI, candidates: list[Path] | None = None) -> None:
+    """Serve the built frontend when it exists (production image / local build)."""
+    if candidates is None:
+        repo_root = Path(__file__).resolve().parents[3]
+        candidates = [
+            repo_root / "frontend" / "dist",
+            Path("/app/static"),
+        ]
+    dist = next((p for p in candidates if (p / "index.html").is_file()), None)
+    if dist is not None:
+        app.mount("/", SPAStaticFiles(directory=str(dist), html=True), name="spa")

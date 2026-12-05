@@ -1,0 +1,1 @@
+"""PieceKeeper backend application package."""

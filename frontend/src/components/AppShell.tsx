@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import { useAuth } from "../auth/AuthContext";
+import { ThemeToggle } from "../theme/ThemeToggle";
+import { VersionBadge } from "./VersionBadge";
+
+/** App chrome (spec §7): sticky header; app title + version badge in
+ * header-left; actions right-aligned. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { user, logout } = useAuth();
+
+  return (
+    <>
+      <header className="app-header">
+        <div className="header-left">
+          <Link to="/" className="app-title">
+            PieceKeeper
+          </Link>
+          <VersionBadge />
+        </div>
+        <div className="header-actions">
+          {user ? (
+            <>
+              <Link to="/settings">Settings</Link>
+              <button type="button" className="btn-secondary btn" onClick={() => void logout()}>
+                Log out
+              </button>
+            </>
+          ) : null}
+          <ThemeToggle />
+        </div>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}

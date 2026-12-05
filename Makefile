@@ -1,0 +1,45 @@
+.PHONY: openapi backend-lint backend-typecheck backend-test frontend-install frontend-test frontend-dev build up down logs e2e
+
+# Backend ------------------------------------------------------------
+
+openapi:  ## Regenerate backend/openapi.json (contract snapshot)
+	cd backend && JWT_SECRET=snapshot uv run python -c "import json; from app.core.app import create_app; print(json.dumps(create_app().openapi(), indent=2, sort_keys=True))" > openapi.json
+
+backend-lint:
+	cd backend && uv run ruff check app alembic tests
+
+backend-typecheck:
+	cd backend && uv run mypy app
+
+backend-test:  ## Full suite with coverage (testcontainers Postgres required)
+	cd backend && uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=85
+
+# Frontend -----------------------------------------------------------
+
+frontend-install:
+	cd frontend && npm install
+
+frontend-test:
+	cd frontend && npm test -- --run
+
+frontend-dev:  ## Vite dev server (HMR), proxies /api to localhost:8000
+	cd frontend && npm run dev
+
+# Docker / E2E -------------------------------------------------------
+
+build:
+	docker compose build
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f api worker
+
+e2e:
+	docker compose down -v --remove-orphans
+	docker compose up -d --build --wait
+	cd e2e && npm install && npx playwright install chromium && npx playwright test

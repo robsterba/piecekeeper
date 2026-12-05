@@ -1,0 +1,74 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AuthProvider } from "../src/auth/AuthContext";
+import { ThemeProvider } from "../src/theme/ThemeContext";
+import App from "../src/App";
+
+function renderApp(at = "/") {
+  return render(
+    <ThemeProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[at]}>
+          <App />
+        </MemoryRouter>
+      </AuthProvider>
+    </ThemeProvider>,
+  );
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.dataset.theme = "light";
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("app shell (spec §7)", () => {
+  it("renders the header with the app title and theme toggle", async () => {
+    renderApp("/login");
+
+    expect(screen.getByText("PieceKeeper")).toBeVisible();
+    expect(screen.getByTestId("theme-toggle")).toBeVisible();
+  });
+
+  it("renders the version badge next to the title in header-left", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        input.toString() === "/api/version"
+          ? new Response(JSON.stringify({ version: "0.1.0" }), { status: 200 })
+          : new Response("{}", { status: 404 }),
+      ),
+    );
+
+    renderApp("/login");
+
+    const badge = await screen.findByText("v0.1.0");
+    const headerLeft = badge.closest(".header-left");
+    expect(headerLeft).not.toBeNull();
+    expect(headerLeft?.querySelector(".app-title")).not.toBeNull();
+  });
+
+  it("redirects unauthenticated users from / to the login page", async () => {
+    renderApp("/");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /log in/i })).toBeVisible();
+    });
+  });
+
+  it("renders all three themes: light, dark, and amoled", async () => {
+    for (const theme of ["light", "dark", "amoled"] as const) {
+      document.documentElement.dataset.theme = theme;
+      const { unmount } = renderApp("/login");
+
+      expect(document.documentElement.dataset.theme).toBe(theme);
+      expect(screen.getByText("PieceKeeper")).toBeVisible();
+      unmount();
+    }
+  });
+});

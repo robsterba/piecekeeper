@@ -1,0 +1,87 @@
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.modules.auth.models import RefreshToken, User
+
+
+class InvalidRefreshToken(Exception):
+    """The refresh token is unknown, expired, revoked, or the user is inactive."""
+
+
+def _hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _new_raw_token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+async def issue_refresh_token(session: AsyncSession, user: User) -> str:
+    settings = get_settings()
+    raw = _new_raw_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=_hash(raw),
+            expires_at=datetime.now(UTC) + timedelta(seconds=settings.refresh_token_ttl_seconds),
+        )
+    )
+    await session.commit()
+    return raw
+
+
+async def rotate_refresh_token(session: AsyncSession, raw: str) -> tuple[str, User]:
+    """Rotate a refresh token: revoke the old one, issue a new one.
+
+    Replaying an already-revoked token revokes every active token for that user
+    (reuse detection), forcing a fresh login everywhere.
+    """
+    now = datetime.now(UTC)
+    token = (
+        await session.execute(select(RefreshToken).where(RefreshToken.token_hash == _hash(raw)))
+    ).scalar_one_or_none()
+    if token is None:
+        raise InvalidRefreshToken("unknown refresh token")
+    if token.revoked_at is not None:
+        await session.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.user_id == token.user_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+        )
+        await session.commit()
+        raise InvalidRefreshToken("refresh token already revoked")
+    if token.expires_at < now:
+        raise InvalidRefreshToken("refresh token expired")
+
+    user = await session.get(User, token.user_id)
+    if user is None or not user.is_active:
+        raise InvalidRefreshToken("user is inactive")
+
+    token.revoked_at = now
+    new_raw = _new_raw_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=_hash(new_raw),
+            expires_at=now + timedelta(seconds=get_settings().refresh_token_ttl_seconds),
+        )
+    )
+    await session.commit()
+    return new_raw, user
+
+
+async def revoke_refresh_token(session: AsyncSession, raw: str) -> None:
+    token = (
+        await session.execute(select(RefreshToken).where(RefreshToken.token_hash == _hash(raw)))
+    ).scalar_one_or_none()
+    if token is not None and token.revoked_at is None:
+        token.revoked_at = datetime.now(UTC)
+        await session.commit()
