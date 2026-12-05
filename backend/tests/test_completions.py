@@ -44,9 +44,7 @@ async def test_log_completion_computes_pieces_per_minute(api, solver):
 
 async def test_untimed_completion_has_zero_rate(api, solver):
     item = await add_item(api, solver["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
-    completion = await log_completion(
-        api, solver["tokens"], item["id"], active_seconds=0
-    )
+    completion = await log_completion(api, solver["tokens"], item["id"], active_seconds=0)
     assert completion["pieces_per_minute"] == 0.0
 
 

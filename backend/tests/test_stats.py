@@ -69,7 +69,7 @@ async def test_summary_aggregates_across_buckets(api, statuser):
         statuser["tokens"],
         puzzle={"brand": f"B{marker}c", "title": f"T{marker}c", "piece_count": 3000},
     )
-    await log_completion(api, statuser["tokens"], small["id"], active_seconds=3000)   # 10 ppm
+    await log_completion(api, statuser["tokens"], small["id"], active_seconds=3000)  # 10 ppm
     await log_completion(api, statuser["tokens"], medium["id"], active_seconds=6000)  # 10 ppm
     await log_completion(api, statuser["tokens"], large["id"], active_seconds=30000)  # 6 ppm
 

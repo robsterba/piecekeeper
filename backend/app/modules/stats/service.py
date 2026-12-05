@@ -40,8 +40,10 @@ def bucket_label(piece_count: int) -> str:
 def _bucket_case():
     # CASE producing the bucket label; ranges are disjoint so order is safe.
     conditions = [
-        (Puzzle.piece_count >= low if high is None else Puzzle.piece_count.between(low, high),
-         label)
+        (
+            Puzzle.piece_count >= low if high is None else Puzzle.piece_count.between(low, high),
+            label,
+        )
         for low, high, label in BUCKETS
     ]
     return case(*conditions)
@@ -56,9 +58,16 @@ async def summary(session: AsyncSession, user_id: uuid.UUID) -> StatsSummaryOut:
         total_active_seconds=0,
         total_pieces=0,
         pieces_per_minute=0.0,
-        by_bucket=[BucketOut(label=label, completions=0, total_active_seconds=0,
-                             total_pieces=0, pieces_per_minute=0.0)
-                   for _, _, label in BUCKETS],
+        by_bucket=[
+            BucketOut(
+                label=label,
+                completions=0,
+                total_active_seconds=0,
+                total_pieces=0,
+                pieces_per_minute=0.0,
+            )
+            for _, _, label in BUCKETS
+        ],
     )
     if not workspace_ids:
         return zero
@@ -99,9 +108,17 @@ async def summary(session: AsyncSession, user_id: uuid.UUID) -> StatsSummaryOut:
         total_active_seconds=total_seconds,
         total_pieces=total_pieces,
         pieces_per_minute=pieces_per_minute(total_seconds, total_pieces),
-        by_bucket=[by_bucket.get(label, BucketOut(label=label, completions=0,
-                                                  total_active_seconds=0,
-                                                  total_pieces=0,
-                                                  pieces_per_minute=0.0))
-                   for _, _, label in BUCKETS],
+        by_bucket=[
+            by_bucket.get(
+                label,
+                BucketOut(
+                    label=label,
+                    completions=0,
+                    total_active_seconds=0,
+                    total_pieces=0,
+                    pieces_per_minute=0.0,
+                ),
+            )
+            for _, _, label in BUCKETS
+        ],
     )

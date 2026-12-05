@@ -38,8 +38,12 @@ def upgrade() -> None:
             sa.ForeignKey("workspace.id", ondelete="SET NULL"),
             nullable=True,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
     )
     op.create_index(op.f("ix_puzzle_barcode"), "puzzle", ["barcode"])
     # Dedupe at rest: one catalog row per barcode (first write wins; service
@@ -68,15 +72,21 @@ def upgrade() -> None:
             sa.ForeignKey("puzzle.id", ondelete="RESTRICT"),
             nullable=False,
         ),
-        sa.Column("status", sa.String(length=16), nullable=False, server_default=sa.text("'unopened'")),
+        sa.Column(
+            "status", sa.String(length=16), nullable=False, server_default=sa.text("'unopened'")
+        ),
         sa.Column("storage_location", sa.String(length=200), nullable=True),
         sa.Column("missing_pieces", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("difficulty_rating", sa.Integer(), nullable=True),
         sa.Column("borrower", sa.String(length=200), nullable=True),
         sa.Column("lent_out_at", sa.Date(), nullable=True),
         sa.Column("notes", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.CheckConstraint(
             "status IN ('unopened', 'in_progress', 'completed', 'lent_out', 'traded_away', 'wishlist')",
             name="ck_collection_item_status",
@@ -104,7 +114,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("name", sa.String(length=60), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.UniqueConstraint("workspace_id", "name", name="uq_tag_workspace_name"),
     )
     op.create_index(op.f("ix_tag_workspace_id"), "tag", ["workspace_id"])
@@ -151,7 +163,9 @@ def upgrade() -> None:
         sa.Column("mode", sa.String(length=16), nullable=False, server_default=sa.text("'casual'")),
         sa.Column("group_size", sa.Integer(), nullable=False, server_default=sa.text("1")),
         sa.Column("notes", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
         sa.CheckConstraint("active_seconds >= 0", name="ck_completion_active_seconds"),
         sa.CheckConstraint("group_size >= 1", name="ck_completion_group_size"),
         sa.CheckConstraint(

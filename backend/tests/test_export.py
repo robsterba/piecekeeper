@@ -30,8 +30,12 @@ async def _seed_items(api, tokens) -> list[dict]:
     first = await add_item(
         api,
         tokens,
-        puzzle={"brand": f"Brand {marker}a", "title": f"Title {marker}a", "piece_count": 500,
-                "barcode": f"402{uuid.uuid4().hex[:10]}"},
+        puzzle={
+            "brand": f"Brand {marker}a",
+            "title": f"Title {marker}a",
+            "piece_count": 500,
+            "barcode": f"402{uuid.uuid4().hex[:10]}",
+        },
         status="completed",
         storage_location="Shelf 1",
         tags=["flowers", "spring"],
@@ -95,9 +99,7 @@ async def test_export_scoped_to_own_workspaces(api, admin, exporter):
     mine = await _seed_items(api, exporter["tokens"])
     theirs = await _seed_items(api, other["tokens"])
 
-    response = await api.get(
-        "/api/v1/collection/export", headers=bearer(exporter["tokens"])
-    )
+    response = await api.get("/api/v1/collection/export", headers=bearer(exporter["tokens"]))
     ids = {row["id"] for row in csv.DictReader(io.StringIO(response.text))}
     assert {item["id"] for item in mine} <= ids
     assert all(item["id"] not in ids for item in theirs)
@@ -110,9 +112,7 @@ async def test_export_empty_collection_has_header_only(api, admin):
     inviter_ws = await personal_workspace(api, inviter["tokens"])
     invite = await create_invite(api, inviter["tokens"], inviter_ws["id"])
     fresh = await make_user(api, _email("expempty"), PASSWORD, invite["token"])
-    response = await api.get(
-        "/api/v1/collection/export", headers=bearer(fresh["tokens"])
-    )
+    response = await api.get("/api/v1/collection/export", headers=bearer(fresh["tokens"]))
     assert response.status_code == 200
     rows = list(csv.DictReader(io.StringIO(response.text)))
     assert rows == []

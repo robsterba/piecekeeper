@@ -128,9 +128,7 @@ async def delete_completion(
     await session.commit()
 
 
-async def count_by_item(
-    session: AsyncSession, item_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, int]:
+async def count_by_item(session: AsyncSession, item_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     """Completion counts per item id, for cards and exports."""
     if not item_ids:
         return {}
@@ -139,6 +137,4 @@ async def count_by_item(
         .where(Completion.item_id.in_(item_ids))
         .group_by(Completion.item_id)
     )
-    return {
-        item_id: count for item_id, count in (await session.execute(stmt)).all()
-    }
+    return {item_id: count for item_id, count in (await session.execute(stmt)).all()}

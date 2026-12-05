@@ -150,9 +150,7 @@ async def add_item(client, tokens: dict, puzzle: dict | None = None, **overrides
     """POST a collection item with sane defaults; returns the item JSON."""
     body: dict = {"puzzle": puzzle if puzzle is not None else {**DEFAULT_PUZZLE}}
     body.update(overrides)
-    response = await client.post(
-        "/api/v1/collection/items", headers=bearer(tokens), json=body
-    )
+    response = await client.post("/api/v1/collection/items", headers=bearer(tokens), json=body)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -172,9 +170,7 @@ async def log_completion(client, tokens: dict, item_id: str, **overrides) -> dic
         "active_seconds": 3600,
     }
     body.update(overrides)
-    response = await client.post(
-        "/api/v1/completions", headers=bearer(tokens), json=body
-    )
+    response = await client.post("/api/v1/completions", headers=bearer(tokens), json=body)
     assert response.status_code == 201, response.text
     return response.json()
 

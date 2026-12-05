@@ -166,9 +166,7 @@ async def add_item(
     return await get_item_pair(session, item.id)
 
 
-async def get_item_pair(
-    session: AsyncSession, item_id: uuid.UUID
-) -> tuple[CollectionItem, Puzzle]:
+async def get_item_pair(session: AsyncSession, item_id: uuid.UUID) -> tuple[CollectionItem, Puzzle]:
     """Unscoped pair fetch for code that already validated scoping."""
     stmt = (
         select(CollectionItem, Puzzle)
@@ -239,9 +237,7 @@ async def list_items(
     )
 
     id_subquery = filtered.with_only_columns(CollectionItem.id).distinct().subquery()
-    total = (
-        await session.execute(select(func.count()).select_from(id_subquery))
-    ).scalar_one()
+    total = (await session.execute(select(func.count()).select_from(id_subquery))).scalar_one()
 
     order = {
         "created_desc": CollectionItem.created_at.desc(),
@@ -310,9 +306,7 @@ async def _set_tags(session: AsyncSession, item: CollectionItem, names: list[str
     """Replace the item's tags with the given names (tags are created as needed)."""
     normalized = list(dict.fromkeys(normalize_tag_name(n) for n in names if normalize_tag_name(n)))
 
-    await session.execute(
-        delete(TagLink).where(TagLink.item_id == item.id)
-    )
+    await session.execute(delete(TagLink).where(TagLink.item_id == item.id))
     for name in normalized:
         stmt = select(Tag).where(Tag.workspace_id == item.workspace_id, Tag.name == name)
         tag = (await session.execute(stmt)).scalar_one_or_none()

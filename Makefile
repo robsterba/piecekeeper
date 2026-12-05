@@ -5,8 +5,9 @@
 openapi:  ## Regenerate backend/openapi.json (contract snapshot)
 	cd backend && JWT_SECRET=snapshot uv run python -c "import json; from app.core.app import create_app; print(json.dumps(create_app().openapi(), indent=2, sort_keys=True))" > openapi.json
 
-backend-lint:
+backend-lint:  ## Same gates as CI: lint + format check
 	cd backend && uv run ruff check app alembic tests
+	cd backend && uv run ruff format --check .
 
 backend-typecheck:
 	cd backend && uv run mypy app

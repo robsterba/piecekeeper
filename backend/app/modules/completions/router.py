@@ -78,7 +78,5 @@ def _out(completion, piece_count: int) -> CompletionOut:
         notes=completion.notes,
         created_at=completion.created_at,
         piece_count=piece_count,
-        pieces_per_minute=service.pieces_per_minute(
-            completion.active_seconds, piece_count
-        ),
+        pieces_per_minute=service.pieces_per_minute(completion.active_seconds, piece_count),
     )

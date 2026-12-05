@@ -101,9 +101,7 @@ async def test_add_item_rejects_both_and_neither_puzzle_sources(api, solo):
         json={"puzzle": puzzle, "puzzle_id": "00000000-0000-0000-0000-000000000000"},
     )
     assert both.status_code == 422
-    neither = await api.post(
-        "/api/v1/collection/items", headers=bearer(solo["tokens"]), json={}
-    )
+    neither = await api.post("/api/v1/collection/items", headers=bearer(solo["tokens"]), json={})
     assert neither.status_code == 422
 
 
@@ -130,9 +128,7 @@ async def test_add_item_to_foreign_workspace_404(api, admin, solo):
 async def test_get_patch_delete_item(api, solo):
     item = await add_item(api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
 
-    got = await api.get(
-        f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
-    )
+    got = await api.get(f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"]))
     assert got.status_code == 200
     assert got.json()["id"] == item["id"]
 
@@ -154,9 +150,7 @@ async def test_get_patch_delete_item(api, solo):
     )
     assert deleted.status_code == 204
     assert (
-        await api.get(
-            f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
-        )
+        await api.get(f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"]))
     ).status_code == 404
 
 
@@ -197,9 +191,7 @@ async def test_search_filters_sort_and_pagination(api, solo):
     assert [i["id"] for i in (await listing(q=f"Title {marker}-winter"))["items"]] == [winter["id"]]
     assert [i["id"] for i in (await listing(q="Grace Hopper"))["items"]] == [winter["id"]]
     # Status, tag, and piece filters (scoped to this test's marker).
-    assert [i["id"] for i in (await listing(q=marker, status="unopened"))["items"]] == [
-        tiny["id"]
-    ]
+    assert [i["id"] for i in (await listing(q=marker, status="unopened"))["items"]] == [tiny["id"]]
     flowers = await listing(q=marker, tag="flowers")
     assert {i["id"] for i in flowers["items"]} == {spring["id"], tiny["id"]}
     # Piece range.
@@ -247,9 +239,7 @@ async def test_lent_out_lifecycle(api, solo):
     assert body["lent_out_at"] == date.today().isoformat()  # defaults to today
 
     # Borrower can be corrected while lent out.
-    corrected = await patch_item(
-        api, solo["tokens"], item["id"], {"borrower": "Alex"}
-    )
+    corrected = await patch_item(api, solo["tokens"], item["id"], {"borrower": "Alex"})
     assert corrected.json()["borrower"] == "Alex"
     assert corrected.json()["status"] == "lent_out"
 
@@ -310,9 +300,7 @@ async def test_workspace_scoping_isolation(api, admin, solo):
     assert response.status_code == 200
     assert item["id"] not in [i["id"] for i in response.json()["items"]]
 
-    got = await api.get(
-        f"/api/v1/collection/items/{item['id']}", headers=bearer(other["tokens"])
-    )
+    got = await api.get(f"/api/v1/collection/items/{item['id']}", headers=bearer(other["tokens"]))
     assert got.status_code == 404
     got = await patch_item(api, other["tokens"], item["id"], {"status": "completed"})
     assert got.status_code == 404
@@ -322,9 +310,7 @@ async def test_workspace_scoping_isolation(api, admin, solo):
     assert got.status_code == 404
 
     # And it stays solo's item afterwards.
-    mine = await api.get(
-        f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
-    )
+    mine = await api.get(f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"]))
     assert mine.status_code == 200
     assert mine.json()["status"] == "unopened"
 
@@ -339,9 +325,7 @@ async def test_shared_workspace_members_see_items(api, admin):
     item = await add_item(
         api, owner["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]), workspace_id=owner_ws["id"]
     )
-    listing = await api.get(
-        "/api/v1/collection/items", headers=bearer(member["tokens"])
-    )
+    listing = await api.get("/api/v1/collection/items", headers=bearer(member["tokens"]))
     assert item["id"] in [i["id"] for i in listing.json()["items"]]
     detail = await api.get(
         f"/api/v1/collection/items/{item['id']}", headers=bearer(member["tokens"])

@@ -253,9 +253,7 @@ def _assemble(
     )
 
 
-async def _item_out(
-    session: AsyncSession, item: CollectionItem, puzzle
-) -> CollectionItemOut:
+async def _item_out(session: AsyncSession, item: CollectionItem, puzzle) -> CollectionItemOut:
     tags = await service.tag_names_map(session, [item.id])
     counts = await completions_service.count_by_item(session, [item.id])
     return _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))
