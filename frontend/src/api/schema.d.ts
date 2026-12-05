@@ -72,6 +72,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/puzzles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the puzzle catalog (title, brand, artist, or exact barcode) */
+        get: operations["search_puzzles_api_v1_catalog_puzzles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/puzzles/{puzzle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one catalog puzzle */
+        get: operations["get_puzzle_api_v1_catalog_puzzles__puzzle_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collection/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export the collection as CSV or JSON */
+        get: operations["export_collection_api_v1_collection_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collection/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search and filter the current user's collection */
+        get: operations["list_items_api_v1_collection_items_get"];
+        put?: never;
+        /** Add a puzzle to a collection (new catalog fields or an existing puzzle) */
+        post: operations["add_item_api_v1_collection_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collection/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one collection item */
+        get: operations["get_item_api_v1_collection_items__item_id__get"];
+        put?: never;
+        post?: never;
+        /** Remove a puzzle from the collection */
+        delete: operations["delete_item_api_v1_collection_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update a collection item (status, location, notes, tags, ...) */
+        patch: operations["update_item_api_v1_collection_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/collection/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all tags in the current user's workspaces */
+        get: operations["list_tags_api_v1_collection_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the current user's completions, optionally filtered by item */
+        get: operations["list_completions_api_v1_completions_get"];
+        put?: never;
+        /** Log a completion on a puzzle in the current user's collection */
+        post: operations["log_completion_api_v1_completions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/completions/{completion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a completion */
+        delete: operations["delete_completion_api_v1_completions__completion_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites": {
         parameters: {
             query?: never;
@@ -102,6 +242,23 @@ export interface paths {
         post?: never;
         /** Revoke (delete) an invite (owner or superuser) */
         delete: operations["revoke_invite_api_v1_invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aggregate stats for the current user's completions */
+        get: operations["stats_summary_api_v1_stats_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -199,6 +356,142 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BucketOut */
+        BucketOut: {
+            /** Completions */
+            completions: number;
+            /** Label */
+            label: string;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /** Total Active Seconds */
+            total_active_seconds: number;
+            /** Total Pieces */
+            total_pieces: number;
+        };
+        /** CollectionItemOut */
+        CollectionItemOut: {
+            /** Borrower */
+            borrower: string | null;
+            /** Completions Count */
+            completions_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Difficulty Rating */
+            difficulty_rating: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lent Out At */
+            lent_out_at: string | null;
+            /** Missing Pieces */
+            missing_pieces: number;
+            /** Notes */
+            notes: string | null;
+            puzzle: components["schemas"]["PuzzleOut"];
+            /** Status */
+            status: string;
+            /** Storage Location */
+            storage_location: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
+        /** CollectionListOut */
+        CollectionListOut: {
+            /** Items */
+            items: components["schemas"]["CollectionItemOut"][];
+            /** Total */
+            total: number;
+        };
+        /** CompletionCreate */
+        CompletionCreate: {
+            /**
+             * Active Seconds
+             * @description Pause-aware solve time in seconds
+             */
+            active_seconds: number;
+            /**
+             * Finished At
+             * Format: date
+             */
+            finished_at: string;
+            /**
+             * Group Size
+             * @default 1
+             */
+            group_size: number;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Mode
+             * @default casual
+             * @enum {string}
+             */
+            mode: "casual" | "speed" | "competition";
+            /** Notes */
+            notes?: string | null;
+        };
+        /** CompletionOut */
+        CompletionOut: {
+            /** Active Seconds */
+            active_seconds: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Finished At
+             * Format: date
+             */
+            finished_at: string;
+            /** Group Size */
+            group_size: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Mode */
+            mode: string;
+            /** Notes */
+            notes: string | null;
+            /** Piece Count */
+            piece_count: number;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** ErrorModel */
         ErrorModel: {
             /** Detail */
@@ -282,6 +575,61 @@ export interface components {
              */
             workspace_id: string;
         };
+        /**
+         * ItemCreate
+         * @description Add a puzzle to a workspace: new catalog fields or an existing puzzle id.
+         */
+        ItemCreate: {
+            /** Borrower */
+            borrower?: string | null;
+            /** Difficulty Rating */
+            difficulty_rating?: number | null;
+            /** Lent Out At */
+            lent_out_at?: string | null;
+            /**
+             * Missing Pieces
+             * @default 0
+             */
+            missing_pieces: number;
+            /** Notes */
+            notes?: string | null;
+            puzzle?: components["schemas"]["PuzzleCreate"] | null;
+            /** Puzzle Id */
+            puzzle_id?: string | null;
+            /**
+             * Status
+             * @default unopened
+             */
+            status: string;
+            /** Storage Location */
+            storage_location?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
+        /** ItemUpdate */
+        ItemUpdate: {
+            /** Borrower */
+            borrower?: string | null;
+            /** Difficulty Rating */
+            difficulty_rating?: number | null;
+            /** Lent Out At */
+            lent_out_at?: string | null;
+            /** Missing Pieces */
+            missing_pieces?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Storage Location */
+            storage_location?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -292,10 +640,79 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * PuzzleCreate
+         * @description Manual catalog entry fields (inline on the add-item form).
+         */
+        PuzzleCreate: {
+            /** Artist */
+            artist?: string | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Brand */
+            brand: string;
+            /** Dimensions */
+            dimensions?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Piece Count */
+            piece_count: number;
+            /** Title */
+            title: string;
+        };
+        /** PuzzleOut */
+        PuzzleOut: {
+            /** Artist */
+            artist: string | null;
+            /** Barcode */
+            barcode: string | null;
+            /** Brand */
+            brand: string;
+            /** Dimensions */
+            dimensions: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Piece Count */
+            piece_count: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+            /** Verified */
+            verified: boolean;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** StatsSummaryOut */
+        StatsSummaryOut: {
+            /** By Bucket */
+            by_bucket: components["schemas"]["BucketOut"][];
+            /** Completions */
+            completions: number;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /** Total Active Seconds */
+            total_active_seconds: number;
+            /** Total Pieces */
+            total_pieces: number;
+        };
+        /** TagOut */
+        TagOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** TokenPair */
         TokenPair: {
@@ -566,6 +983,379 @@ export interface operations {
             };
         };
     };
+    search_puzzles_api_v1_catalog_puzzles_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                barcode?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_puzzle_api_v1_catalog_puzzles__puzzle_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_collection_api_v1_collection_export_get: {
+        parameters: {
+            query?: {
+                format?: "csv" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_api_v1_collection_items_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                status?: string | null;
+                brand?: string | null;
+                tag?: string | null;
+                min_pieces?: number | null;
+                max_pieces?: number | null;
+                sort?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_item_api_v1_collection_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_api_v1_collection_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_collection_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_collection_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tags_api_v1_collection_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagOut"][];
+                };
+            };
+        };
+    };
+    list_completions_api_v1_completions_get: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_completion_api_v1_completions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_completion_api_v1_completions__completion_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_invites_api_v1_invites_get: {
         parameters: {
             query: {
@@ -655,6 +1445,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_summary_api_v1_stats_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSummaryOut"];
                 };
             };
         };

@@ -1,0 +1,117 @@
+import type { components } from "./schema";
+import { apiFetch, apiJson, jsonInit } from "./client";
+
+export type PuzzleOut = components["schemas"]["PuzzleOut"];
+export type CollectionItemOut = components["schemas"]["CollectionItemOut"];
+export type CollectionListOut = components["schemas"]["CollectionListOut"];
+export type ItemCreate = components["schemas"]["ItemCreate"];
+export type ItemUpdate = components["schemas"]["ItemUpdate"];
+export type TagOut = components["schemas"]["TagOut"];
+export type CompletionCreate = components["schemas"]["CompletionCreate"];
+export type CompletionOut = components["schemas"]["CompletionOut"];
+export type StatsSummaryOut = components["schemas"]["StatsSummaryOut"];
+export type CompletionMode = components["schemas"]["CompletionCreate"]["mode"];
+
+export const ITEM_STATUSES = [
+  "unopened",
+  "in_progress",
+  "completed",
+  "lent_out",
+  "traded_away",
+  "wishlist",
+] as const;
+
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+export const STATUS_LABELS: Record<ItemStatus, string> = {
+  unopened: "Unopened",
+  in_progress: "In progress",
+  completed: "Completed",
+  lent_out: "Lent out",
+  traded_away: "Traded away",
+  wishlist: "Wishlist",
+};
+
+export interface ListParams {
+  q?: string;
+  status?: string;
+  brand?: string;
+  tag?: string;
+  min_pieces?: number;
+  max_pieces?: number;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function listItems(params: ListParams = {}): Promise<CollectionListOut> {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  const query = search.toString();
+  return apiJson<CollectionListOut>(`/api/v1/collection/items${query ? `?${query}` : ""}`);
+}
+
+export async function getItem(id: string): Promise<CollectionItemOut> {
+  return apiJson<CollectionItemOut>(`/api/v1/collection/items/${id}`);
+}
+
+export async function addItem(body: ItemCreate): Promise<CollectionItemOut> {
+  return apiJson<CollectionItemOut>("/api/v1/collection/items", jsonInit("POST", body));
+}
+
+export async function updateItem(id: string, body: ItemUpdate): Promise<CollectionItemOut> {
+  return apiJson<CollectionItemOut>(`/api/v1/collection/items/${id}`, jsonInit("PATCH", body));
+}
+
+export async function deleteItem(id: string): Promise<void> {
+  await apiJson<void>(`/api/v1/collection/items/${id}`, { method: "DELETE" });
+}
+
+export async function listTags(): Promise<TagOut[]> {
+  return apiJson<TagOut[]>("/api/v1/collection/tags");
+}
+
+/** Download the collection export (CSV or JSON) as a blob and save it. */
+export async function downloadExport(format: "csv" | "json"): Promise<void> {
+  const response = await apiFetch(`/api/v1/collection/export?format=${format}`);
+  if (!response.ok) throw new Error(`Export failed (${response.status})`);
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = disposition.match(/filename="?([^";]+)"?/);
+  const filename = match?.[1] ?? `piecekeeper-collection.${format}`;
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function logCompletion(body: CompletionCreate): Promise<CompletionOut> {
+  return apiJson<CompletionOut>("/api/v1/completions", jsonInit("POST", body));
+}
+
+export async function listCompletions(itemId?: string): Promise<CompletionOut[]> {
+  const query = itemId ? `?item_id=${itemId}` : "";
+  return apiJson<CompletionOut[]>(`/api/v1/completions${query}`);
+}
+
+export async function deleteCompletion(id: string): Promise<void> {
+  await apiJson<void>(`/api/v1/completions/${id}`, { method: "DELETE" });
+}
+
+export async function fetchStatsSummary(): Promise<StatsSummaryOut> {
+  return apiJson<StatsSummaryOut>("/api/v1/stats/summary");
+}
+
+/** "1h 45m" style display for pause-aware active seconds. */
+export function formatDuration(totalSeconds: number): string {
+  if (totalSeconds <= 0) return "untimed";
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}

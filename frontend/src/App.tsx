@@ -2,10 +2,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import { AppShell } from "./components/AppShell";
-import { HomePage } from "./pages/HomePage";
+import { AddItemPage } from "./pages/AddItemPage";
+import { CollectionPage } from "./pages/CollectionPage";
+import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoginPage } from "./pages/LoginPage";
+import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { StatsPage } from "./pages/StatsPage";
 
 function Protected({ children }: { children: React.ReactElement }) {
   const { user, ready } = useAuth();
@@ -29,7 +33,39 @@ export default function App() {
           path="/"
           element={
             <Protected>
-              <HomePage />
+              <CollectionPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/items/new"
+          element={
+            <Protected>
+              <AddItemPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/items/:id"
+          element={
+            <Protected>
+              <ItemDetailPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/items/:id/log"
+          element={
+            <Protected>
+              <LogCompletionPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/stats"
+          element={
+            <Protected>
+              <StatsPage />
             </Protected>
           }
         />

@@ -1,0 +1,48 @@
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+
+MODE_CASUAL = "casual"
+MODE_SPEED = "speed"
+MODE_COMPETITION = "competition"
+
+COMPLETION_MODES = (MODE_CASUAL, MODE_SPEED, MODE_COMPETITION)
+
+
+class Completion(Base):
+    """One finished solve: wall-clock date plus pause-aware active time."""
+
+    __tablename__ = "completion"
+    __table_args__ = (
+        CheckConstraint("active_seconds >= 0", name="ck_completion_active_seconds"),
+        CheckConstraint("group_size >= 1", name="ck_completion_group_size"),
+        CheckConstraint(
+            "mode IN ('casual', 'speed', 'competition')",
+            name="ck_completion_mode",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("collection_item.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False
+    )
+    finished_at: Mapped[date] = mapped_column(Date, nullable=False)
+    active_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default=MODE_CASUAL)
+    group_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

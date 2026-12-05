@@ -1,0 +1,261 @@
+import csv
+import io
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import get_session
+from app.modules.auth.deps import current_user
+from app.modules.auth.models import User
+from app.modules.catalog.schemas import PuzzleOut
+from app.modules.collection import service
+from app.modules.collection.models import CollectionItem
+from app.modules.collection.schemas import (
+    CollectionItemOut,
+    CollectionListOut,
+    ItemCreate,
+    ItemUpdate,
+    TagOut,
+)
+from app.modules.completions import service as completions_service
+
+router = APIRouter(prefix="/collection", tags=["collection"])
+
+# Column order for CSV exports (must match export_rows keys).
+EXPORT_FIELDS = [
+    "id",
+    "workspace_id",
+    "brand",
+    "title",
+    "piece_count",
+    "artist",
+    "dimensions",
+    "barcode",
+    "status",
+    "storage_location",
+    "missing_pieces",
+    "difficulty_rating",
+    "borrower",
+    "lent_out_at",
+    "notes",
+    "tags",
+    "completions_count",
+    "created_at",
+]
+
+
+@router.post(
+    "/items",
+    response_model=CollectionItemOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a puzzle to a collection (new catalog fields or an existing puzzle)",
+)
+async def add_item(
+    body: ItemCreate,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> CollectionItemOut:
+    try:
+        item, puzzle = await service.add_item(
+            session,
+            user.id,
+            workspace_id=body.workspace_id,
+            puzzle_id=body.puzzle_id,
+            puzzle_fields=body.puzzle,
+            status=body.status,
+            storage_location=body.storage_location,
+            missing_pieces=body.missing_pieces,
+            difficulty_rating=body.difficulty_rating,
+            borrower=body.borrower,
+            lent_out_at=body.lent_out_at,
+            notes=body.notes,
+            tags=body.tags,
+        )
+    except service.ItemNotFound:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Puzzle or workspace not found"
+        ) from None
+    return await _item_out(session, item, puzzle)
+
+
+@router.get(
+    "/items",
+    response_model=CollectionListOut,
+    summary="Search and filter the current user's collection",
+)
+async def list_items(
+    q: str | None = None,
+    status_filter: str | None = Query(None, alias="status"),
+    brand: str | None = None,
+    tag: str | None = None,
+    min_pieces: int | None = Query(None, ge=0),
+    max_pieces: int | None = Query(None, ge=0),
+    sort: str = "created_desc",
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> CollectionListOut:
+    pairs, total = await service.list_items(
+        session,
+        user.id,
+        q=q,
+        status=status_filter,
+        brand=brand,
+        tag=tag,
+        min_pieces=min_pieces,
+        max_pieces=max_pieces,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+    )
+    item_ids = [item.id for item, _ in pairs]
+    tags = await service.tag_names_map(session, item_ids)
+    counts = await completions_service.count_by_item(session, item_ids)
+    return CollectionListOut(
+        items=[
+            _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))
+            for item, puzzle in pairs
+        ],
+        total=total,
+    )
+
+
+@router.get(
+    "/items/{item_id}",
+    response_model=CollectionItemOut,
+    summary="Get one collection item",
+)
+async def get_item(
+    item_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> CollectionItemOut:
+    pair = await service.get_item_for_user(session, item_id, user.id)
+    if pair is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Item not found")
+    item, puzzle = pair
+    return await _item_out(session, item, puzzle)
+
+
+@router.patch(
+    "/items/{item_id}",
+    response_model=CollectionItemOut,
+    summary="Update a collection item (status, location, notes, tags, ...)",
+)
+async def update_item(
+    item_id: uuid.UUID,
+    body: ItemUpdate,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> CollectionItemOut:
+    try:
+        item, puzzle = await service.update_item(session, item_id, user.id, body)
+    except service.ItemNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Item not found") from None
+    except service.LenderError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="BORROWER_REQUIRED: lender name is required for lent_out status",
+        ) from None
+    return await _item_out(session, item, puzzle)
+
+
+@router.delete(
+    "/items/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove a puzzle from the collection",
+)
+async def delete_item(
+    item_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    try:
+        await service.delete_item(session, item_id, user.id)
+    except service.ItemNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Item not found") from None
+    return None
+
+
+@router.get(
+    "/tags",
+    response_model=list[TagOut],
+    summary="List all tags in the current user's workspaces",
+)
+async def list_tags(
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[TagOut]:
+    return [TagOut.model_validate(tag) for tag in await service.list_tags(session, user.id)]
+
+
+@router.get(
+    "/export",
+    summary="Export the collection as CSV or JSON",
+    response_class=StreamingResponse,
+)
+async def export_collection(
+    format: Literal["csv", "json"] = "csv",
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> StreamingResponse:
+    rows = await service.export_rows(session, user.id)
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
+    if format == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=EXPORT_FIELDS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({**row, "tags": "; ".join(row["tags"])})
+        return StreamingResponse(
+            iter([buffer.getvalue()]),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f'attachment; filename="piecekeeper-collection-{stamp}.csv"'
+            },
+        )
+    # JSON variant: same rows, attachment download.
+    import json
+
+    payload = json.dumps({"items": rows}, indent=2, default=str)
+    return StreamingResponse(
+        iter([payload]),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="piecekeeper-collection-{stamp}.json"'
+        },
+    )
+
+
+def _assemble(
+    item: CollectionItem, puzzle, tag_names: list[str], completions_count: int
+) -> CollectionItemOut:
+    return CollectionItemOut(
+        id=item.id,
+        workspace_id=item.workspace_id,
+        status=item.status,
+        storage_location=item.storage_location,
+        missing_pieces=item.missing_pieces,
+        difficulty_rating=item.difficulty_rating,
+        borrower=item.borrower,
+        lent_out_at=item.lent_out_at,
+        notes=item.notes,
+        created_at=item.created_at,
+        updated_at=item.updated_at,
+        tags=tag_names,
+        puzzle=PuzzleOut.model_validate(puzzle),
+        completions_count=completions_count,
+    )
+
+
+async def _item_out(
+    session: AsyncSession, item: CollectionItem, puzzle
+) -> CollectionItemOut:
+    tags = await service.tag_names_map(session, [item.id])
+    counts = await completions_service.count_by_item(session, [item.id])
+    return _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))

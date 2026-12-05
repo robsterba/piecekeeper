@@ -2,6 +2,7 @@
 one session-scoped event loop and API client. Tests never touch SQLite."""
 
 import os
+import uuid
 
 # Must be set before any app import (tests run without a .env).
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production")
@@ -66,6 +67,11 @@ async def api(migrated_db):
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "correct-horse-battery"
+
+
+def _email(prefix: str) -> str:
+    """Unique-per-run email for test users."""
+    return f"{prefix}-{uuid.uuid4().hex[:8]}@example.com"
 
 
 @pytest.fixture(scope="session")
@@ -133,3 +139,48 @@ async def make_user(client, email: str, password: str, invite_token: str | None 
         "email": email,
         "password": password,
     }
+
+
+# ---- Phase 1: collection helpers -------------------------------------------
+
+DEFAULT_PUZZLE = {"brand": "Ravensburger", "title": "Blossom Bounty", "piece_count": 1000}
+
+
+async def add_item(client, tokens: dict, puzzle: dict | None = None, **overrides) -> dict:
+    """POST a collection item with sane defaults; returns the item JSON."""
+    body: dict = {"puzzle": puzzle if puzzle is not None else {**DEFAULT_PUZZLE}}
+    body.update(overrides)
+    response = await client.post(
+        "/api/v1/collection/items", headers=bearer(tokens), json=body
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def patch_item(client, tokens: dict, item_id: str, body: dict):
+    """PATCH a collection item; returns the raw response (status varies)."""
+    return await client.patch(
+        f"/api/v1/collection/items/{item_id}", headers=bearer(tokens), json=body
+    )
+
+
+async def log_completion(client, tokens: dict, item_id: str, **overrides) -> dict:
+    """POST a completion with sane defaults; returns the completion JSON."""
+    body: dict = {
+        "item_id": item_id,
+        "finished_at": "2025-12-01",
+        "active_seconds": 3600,
+    }
+    body.update(overrides)
+    response = await client.post(
+        "/api/v1/completions", headers=bearer(tokens), json=body
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def invited_user(api, admin: dict, prefix: str, password: str) -> dict:
+    """Register a user through an admin invite (self-host invite-mode bootstrap)."""
+    admin_ws = await personal_workspace(api, admin["tokens"])
+    invite = await create_invite(api, admin["tokens"], admin_ws["id"])
+    return await make_user(api, _email(prefix), password, invite["token"])

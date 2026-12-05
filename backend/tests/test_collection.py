@@ -1,0 +1,389 @@
+"""Collection items: CRUD, search/filter/sort, catalog dedupe, scoping, lending.
+
+The scoping tests here are part of the "user A cannot see workspace B, ever"
+core the plan wants at 100% coverage.
+"""
+
+import uuid
+from datetime import date
+
+import pytest
+
+from tests.conftest import (
+    _email,
+    add_item,
+    bearer,
+    create_invite,
+    invited_user,
+    make_user,
+    patch_item,
+    personal_workspace,
+)
+
+PASSWORD = "puzzlelover123"
+
+
+@pytest.fixture(scope="session")
+async def solo(api, admin):
+    """A user with a personal workspace and a few items."""
+    return await invited_user(api, admin, "solo", PASSWORD)
+
+
+def _puzzle(suffix: str, piece_count: int = 1000, **extra) -> dict:
+    return {
+        "brand": f"Brand {suffix}",
+        "title": f"Title {suffix}",
+        "piece_count": piece_count,
+        **extra,
+    }
+
+
+async def test_add_item_with_new_puzzle_fields(api, solo):
+    item = await add_item(
+        api,
+        solo["tokens"],
+        puzzle=_puzzle(uuid.uuid4().hex[:6], artist="Jane Doe", dimensions="70x50cm"),
+        status="unopened",
+        storage_location="Shelf A",
+        notes="Birthday gift",
+        tags=["flowers", "  flowers ", "Spring  Scene"],
+    )
+    assert item["status"] == "unopened"
+    assert item["storage_location"] == "Shelf A"
+    assert item["missing_pieces"] == 0
+    assert item["puzzle"]["brand"].startswith("Brand ")
+    assert item["puzzle"]["artist"] == "Jane Doe"
+    # Tag names are normalized and deduplicated.
+    assert item["tags"] == ["flowers", "Spring Scene"]
+    assert item["completions_count"] == 0
+    assert item["workspace_id"]
+
+
+async def test_add_item_reuses_catalog_entry_by_barcode(api, solo):
+    barcode = f"400{uuid.uuid4().hex[:10]}"
+    first = await add_item(api, solo["tokens"], puzzle=_puzzle("bc1", barcode=barcode))
+    second = await add_item(api, solo["tokens"], puzzle=_puzzle("bc2", barcode=barcode))
+    assert first["puzzle"]["id"] == second["puzzle"]["id"]
+    assert first["puzzle"]["title"] == "Title bc1"  # first entry wins
+
+
+async def test_add_item_reuses_catalog_entry_by_identity(api, solo):
+    suffix = uuid.uuid4().hex[:6]
+    first = await add_item(api, solo["tokens"], puzzle=_puzzle(suffix))
+    second = await add_item(
+        api,
+        solo["tokens"],
+        puzzle={
+            "brand": f"  Brand   {suffix} ",
+            "title": f"Title {suffix}",
+            "piece_count": 1000,
+        },
+    )
+    assert first["puzzle"]["id"] == second["puzzle"]["id"]
+
+
+async def test_add_item_with_existing_puzzle_id(api, solo):
+    created = await add_item(api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
+    response = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"puzzle_id": created["puzzle"]["id"]},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["puzzle"]["id"] == created["puzzle"]["id"]
+
+
+async def test_add_item_rejects_both_and_neither_puzzle_sources(api, solo):
+    puzzle = _puzzle(uuid.uuid4().hex[:6])
+    both = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"puzzle": puzzle, "puzzle_id": "00000000-0000-0000-0000-000000000000"},
+    )
+    assert both.status_code == 422
+    neither = await api.post(
+        "/api/v1/collection/items", headers=bearer(solo["tokens"]), json={}
+    )
+    assert neither.status_code == 422
+
+
+async def test_add_item_unknown_puzzle_id_404(api, solo):
+    response = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"puzzle_id": "00000000-0000-0000-0000-000000000000"},
+    )
+    assert response.status_code == 404
+
+
+async def test_add_item_to_foreign_workspace_404(api, admin, solo):
+    other = await invited_user(api, admin, "foreign", PASSWORD)
+    other_ws = await personal_workspace(api, other["tokens"])
+    response = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"workspace_id": other_ws["id"], "puzzle": _puzzle(uuid.uuid4().hex[:6])},
+    )
+    assert response.status_code == 404
+
+
+async def test_get_patch_delete_item(api, solo):
+    item = await add_item(api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
+
+    got = await api.get(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
+    )
+    assert got.status_code == 200
+    assert got.json()["id"] == item["id"]
+
+    patched = await patch_item(
+        api,
+        solo["tokens"],
+        item["id"],
+        {"storage_location": "Bin 3", "missing_pieces": 2, "tags": ["lost piece"]},
+    )
+    assert patched.status_code == 200
+    body = patched.json()
+    assert body["storage_location"] == "Bin 3"
+    assert body["missing_pieces"] == 2
+    assert body["tags"] == ["lost piece"]
+    assert body["status"] == "unopened"
+
+    deleted = await api.delete(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
+    )
+    assert deleted.status_code == 204
+    assert (
+        await api.get(
+            f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
+        )
+    ).status_code == 404
+
+
+async def test_search_filters_sort_and_pagination(api, solo):
+    marker = uuid.uuid4().hex[:6]
+    spring = await add_item(
+        api,
+        solo["tokens"],
+        puzzle=_puzzle(f"{marker}-spring", 500, artist="Ada Lovelace"),
+        status="completed",
+        tags=["flowers"],
+    )
+    winter = await add_item(
+        api,
+        solo["tokens"],
+        puzzle=_puzzle(f"{marker}-winter", 2000, artist="Grace Hopper"),
+        status="in_progress",
+        tags=["snow"],
+    )
+    tiny = await add_item(
+        api,
+        solo["tokens"],
+        puzzle=_puzzle(f"{marker}-tiny", 100),
+        status="unopened",
+        tags=["flowers"],
+    )
+
+    async def listing(**params):
+        response = await api.get(
+            "/api/v1/collection/items",
+            headers=bearer(solo["tokens"]),
+            params=params,
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    # Text search hits brand, title, and artist.
+    assert [i["id"] for i in (await listing(q=f"Title {marker}-winter"))["items"]] == [winter["id"]]
+    assert [i["id"] for i in (await listing(q="Grace Hopper"))["items"]] == [winter["id"]]
+    # Status, tag, and piece filters (scoped to this test's marker).
+    assert [i["id"] for i in (await listing(q=marker, status="unopened"))["items"]] == [
+        tiny["id"]
+    ]
+    flowers = await listing(q=marker, tag="flowers")
+    assert {i["id"] for i in flowers["items"]} == {spring["id"], tiny["id"]}
+    # Piece range.
+    mid = await listing(q=marker, min_pieces=500, max_pieces=2000)
+    assert {i["id"] for i in mid["items"]} == {spring["id"], winter["id"]}
+    # Sorting by piece count.
+    assert [i["id"] for i in (await listing(q=marker, sort="pieces_asc"))["items"]] == [
+        tiny["id"],
+        spring["id"],
+        winter["id"],
+    ]
+    # Pagination.
+    page = await listing(q=marker, sort="pieces_desc", limit=2, offset=1)
+    assert page["total"] == 3
+    assert [i["id"] for i in page["items"]] == [spring["id"], tiny["id"]]
+
+
+async def test_brand_filter(api, solo):
+    marker = uuid.uuid4().hex[:6]
+    item = await add_item(api, solo["tokens"], puzzle=_puzzle(marker))
+    response = await api.get(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        params={"brand": f"Brand {marker}"},
+    )
+    assert response.status_code == 200
+    assert [i["id"] for i in response.json()["items"]] == [item["id"]]
+
+
+async def test_lent_out_lifecycle(api, solo):
+    item = await add_item(api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
+
+    # Requires a borrower name.
+    denied = await patch_item(api, solo["tokens"], item["id"], {"status": "lent_out"})
+    assert denied.status_code == 422
+    assert "BORROWER_REQUIRED" in denied.json()["detail"]
+
+    lent = await patch_item(
+        api, solo["tokens"], item["id"], {"status": "lent_out", "borrower": "Sam"}
+    )
+    assert lent.status_code == 200
+    body = lent.json()
+    assert body["status"] == "lent_out"
+    assert body["borrower"] == "Sam"
+    assert body["lent_out_at"] == date.today().isoformat()  # defaults to today
+
+    # Borrower can be corrected while lent out.
+    corrected = await patch_item(
+        api, solo["tokens"], item["id"], {"borrower": "Alex"}
+    )
+    assert corrected.json()["borrower"] == "Alex"
+    assert corrected.json()["status"] == "lent_out"
+
+    # Leaving lent_out clears the lending fields.
+    back = await patch_item(api, solo["tokens"], item["id"], {"status": "completed"})
+    assert back.json()["borrower"] is None
+    assert back.json()["lent_out_at"] is None
+
+
+async def test_create_lent_out_item_requires_borrower(api, solo):
+    response = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"puzzle": _puzzle(uuid.uuid4().hex[:6]), "status": "lent_out"},
+    )
+    assert response.status_code == 422
+    created = await add_item(
+        api,
+        solo["tokens"],
+        puzzle=_puzzle(uuid.uuid4().hex[:6]),
+        status="lent_out",
+        borrower="Sam",
+    )
+    assert created["status"] == "lent_out"
+    assert created["borrower"] == "Sam"
+
+
+async def test_wishlist_status(api, solo):
+    item = await add_item(
+        api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]), status="wishlist"
+    )
+    assert item["status"] == "wishlist"
+
+
+async def test_invalid_status_rejected(api, solo):
+    response = await api.post(
+        "/api/v1/collection/items",
+        headers=bearer(solo["tokens"]),
+        json={"puzzle": _puzzle(uuid.uuid4().hex[:6]), "status": "lost"},
+    )
+    assert response.status_code == 422
+
+
+async def test_tags_listing(api, solo):
+    marker = f"tag-{uuid.uuid4().hex[:6]}"
+    await add_item(api, solo["tokens"], puzzle=_puzzle(marker), tags=[marker])
+    response = await api.get("/api/v1/collection/tags", headers=bearer(solo["tokens"]))
+    assert response.status_code == 200
+    assert marker in [t["name"] for t in response.json()]
+
+
+async def test_workspace_scoping_isolation(api, admin, solo):
+    """Another user never sees, edits, or deletes solo's items."""
+    other = await invited_user(api, admin, "isohelper", PASSWORD)
+    item = await add_item(api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
+
+    response = await api.get("/api/v1/collection/items", headers=bearer(other["tokens"]))
+    assert response.status_code == 200
+    assert item["id"] not in [i["id"] for i in response.json()["items"]]
+
+    got = await api.get(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(other["tokens"])
+    )
+    assert got.status_code == 404
+    got = await patch_item(api, other["tokens"], item["id"], {"status": "completed"})
+    assert got.status_code == 404
+    got = await api.delete(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(other["tokens"])
+    )
+    assert got.status_code == 404
+
+    # And it stays solo's item afterwards.
+    mine = await api.get(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(solo["tokens"])
+    )
+    assert mine.status_code == 200
+    assert mine.json()["status"] == "unopened"
+
+
+async def test_shared_workspace_members_see_items(api, admin):
+    """A member of a workspace sees items created in it (family use case)."""
+    owner = await invited_user(api, admin, "familyowner", PASSWORD)
+    owner_ws = await personal_workspace(api, owner["tokens"])
+    invite = await create_invite(api, owner["tokens"], owner_ws["id"])
+    member = await make_user(api, _email("familymember"), PASSWORD, invite["token"])
+
+    item = await add_item(
+        api, owner["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]), workspace_id=owner_ws["id"]
+    )
+    listing = await api.get(
+        "/api/v1/collection/items", headers=bearer(member["tokens"])
+    )
+    assert item["id"] in [i["id"] for i in listing.json()["items"]]
+    detail = await api.get(
+        f"/api/v1/collection/items/{item['id']}", headers=bearer(member["tokens"])
+    )
+    assert detail.status_code == 200
+
+
+async def test_catalog_search_and_get(api, solo):
+    barcode = f"401{uuid.uuid4().hex[:10]}"
+    item = await add_item(
+        api, solo["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6], barcode=barcode)
+    )
+
+    found = await api.get(
+        "/api/v1/catalog/puzzles",
+        headers=bearer(solo["tokens"]),
+        params={"barcode": barcode},
+    )
+    assert found.status_code == 200
+    assert [p["id"] for p in found.json()] == [item["puzzle"]["id"]]
+
+    by_query = await api.get(
+        "/api/v1/catalog/puzzles",
+        headers=bearer(solo["tokens"]),
+        params={"q": item["puzzle"]["title"]},
+    )
+    assert by_query.status_code == 200
+    assert item["puzzle"]["id"] in [p["id"] for p in by_query.json()]
+
+    empty = await api.get("/api/v1/catalog/puzzles", headers=bearer(solo["tokens"]))
+    assert empty.status_code == 200
+    assert empty.json() == []
+
+    detail = await api.get(
+        f"/api/v1/catalog/puzzles/{item['puzzle']['id']}",
+        headers=bearer(solo["tokens"]),
+    )
+    assert detail.status_code == 200
+    assert detail.json()["id"] == item["puzzle"]["id"]
+
+    missing = await api.get(
+        "/api/v1/catalog/puzzles/00000000-0000-0000-0000-000000000000",
+        headers=bearer(solo["tokens"]),
+    )
+    assert missing.status_code == 404

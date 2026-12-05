@@ -1,0 +1,386 @@
+"""Collection service: workspace-scoped collection items, tags, filtering.
+
+Scoping rule (build plan §5): every query is filtered to workspaces the user
+is a member of, via the workspace module's service interface. There is no code
+path that returns items across that boundary.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+
+from sqlalchemy import Select, delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.catalog import service as catalog_service
+from app.modules.catalog.models import Puzzle
+from app.modules.catalog.schemas import PuzzleCreate
+from app.modules.collection.models import (
+    STATUS_LENT_OUT,
+    CollectionItem,
+    Tag,
+    TagLink,
+)
+from app.modules.collection.schemas import ItemUpdate
+from app.modules.workspace import service as workspace_service
+
+
+class ItemNotFound(Exception):
+    """The item does not exist or is not in any of the user's workspaces."""
+
+
+class LenderError(Exception):
+    """A status transition violated the lent-out rules."""
+
+
+@dataclass(frozen=True)
+class ItemInfo:
+    """Item data passed across module boundaries without leaking ORM objects."""
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    status: str
+    piece_count: int
+
+
+def normalize_tag_name(name: str) -> str:
+    return " ".join(name.split()).strip()
+
+
+async def _require_membership(
+    session: AsyncSession, user_id: uuid.UUID, workspace_id: uuid.UUID
+) -> None:
+    role = await workspace_service.get_membership_role(session, workspace_id, user_id)
+    if role is None:
+        raise ItemNotFound()
+
+
+def _items_join(
+    workspace_ids: list[uuid.UUID],
+) -> Select:
+    """CollectionItem + Puzzle pairs scoped to the given workspaces.
+
+    The explicit inner join (rather than joinedload) keeps filtering, ordering,
+    and counting straightforward, and means no lazy loads afterwards.
+    """
+    return (
+        select(CollectionItem, Puzzle)
+        .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
+        .where(CollectionItem.workspace_id.in_(workspace_ids))
+    )
+
+
+def _apply_filters(
+    stmt: Select,
+    *,
+    q: str | None = None,
+    status: str | None = None,
+    brand: str | None = None,
+    tag: str | None = None,
+    min_pieces: int | None = None,
+    max_pieces: int | None = None,
+):
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(
+            Puzzle.brand.ilike(like) | Puzzle.title.ilike(like) | Puzzle.artist.ilike(like)
+        )
+    if status:
+        stmt = stmt.where(CollectionItem.status == status)
+    if brand:
+        stmt = stmt.where(Puzzle.brand.ilike(brand.strip()))
+    if min_pieces is not None:
+        stmt = stmt.where(Puzzle.piece_count >= min_pieces)
+    if max_pieces is not None:
+        stmt = stmt.where(Puzzle.piece_count <= max_pieces)
+    if tag:
+        stmt = (
+            stmt.join(TagLink, TagLink.item_id == CollectionItem.id)
+            .join(Tag, Tag.id == TagLink.tag_id)
+            .where(Tag.name.ilike(normalize_tag_name(tag)))
+        )
+    return stmt
+
+
+async def add_item(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    workspace_id: uuid.UUID | None,
+    puzzle_id: uuid.UUID | None,
+    puzzle_fields: PuzzleCreate | None,
+    status: str,
+    storage_location: str | None,
+    missing_pieces: int,
+    difficulty_rating: int | None,
+    borrower: str | None,
+    lent_out_at: date | None,
+    notes: str | None,
+    tags: list[str],
+) -> tuple[CollectionItem, Puzzle]:
+    """Add a puzzle to a workspace: find-or-create the catalog entry, then the item.
+
+    The default workspace is the user's personal one (solo use case: zero taps).
+    """
+    if workspace_id is None:
+        workspace = await workspace_service.ensure_personal_workspace(session, user_id, "puzzler")
+        workspace_id = workspace.id
+    else:
+        await _require_membership(session, user_id, workspace_id)
+
+    if puzzle_id is not None:
+        puzzle = await catalog_service.get_puzzle(session, puzzle_id)
+        if puzzle is None:
+            raise ItemNotFound()
+    else:
+        if puzzle_fields is None:
+            raise ValueError("puzzle_id or puzzle_fields is required")
+        puzzle, _created = await catalog_service.find_or_create_puzzle(
+            session,
+            brand=puzzle_fields.brand,
+            title=puzzle_fields.title,
+            piece_count=puzzle_fields.piece_count,
+            barcode=puzzle_fields.barcode,
+            artist=puzzle_fields.artist,
+            dimensions=puzzle_fields.dimensions,
+            image_url=puzzle_fields.image_url,
+            contributing_workspace_id=workspace_id,
+        )
+
+    item = CollectionItem(
+        workspace_id=workspace_id,
+        puzzle_id=puzzle.id,
+        status=status,
+        storage_location=storage_location,
+        missing_pieces=missing_pieces,
+        difficulty_rating=difficulty_rating,
+        notes=notes,
+    )
+    if status == STATUS_LENT_OUT:
+        item.borrower = borrower
+        item.lent_out_at = lent_out_at or date.today()
+    session.add(item)
+    await session.flush()
+    await _set_tags(session, item, tags)
+    await session.commit()
+    return await get_item_pair(session, item.id)
+
+
+async def get_item_pair(
+    session: AsyncSession, item_id: uuid.UUID
+) -> tuple[CollectionItem, Puzzle]:
+    """Unscoped pair fetch for code that already validated scoping."""
+    stmt = (
+        select(CollectionItem, Puzzle)
+        .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
+        .where(CollectionItem.id == item_id)
+    )
+    row = (await session.execute(stmt.limit(1))).one()
+    return row[0], row[1]
+
+
+async def get_item_for_user(
+    session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID
+) -> tuple[CollectionItem, Puzzle] | None:
+    """Scoped item lookup: None when missing or outside the user's workspaces."""
+    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    if not workspace_ids:
+        return None
+    stmt = _items_join(workspace_ids).where(CollectionItem.id == item_id)
+    row = (await session.execute(stmt.limit(1))).one_or_none()
+    if row is None:
+        return None
+    return row[0], row[1]
+
+
+async def get_item_info(
+    session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID
+) -> ItemInfo | None:
+    """Service interface for other modules: scoped lookup without ORM objects."""
+    pair = await get_item_for_user(session, item_id, user_id)
+    if pair is None:
+        return None
+    item, puzzle = pair
+    return ItemInfo(
+        id=item.id,
+        workspace_id=item.workspace_id,
+        status=item.status,
+        piece_count=puzzle.piece_count,
+    )
+
+
+async def list_items(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    q: str | None = None,
+    status: str | None = None,
+    brand: str | None = None,
+    tag: str | None = None,
+    min_pieces: int | None = None,
+    max_pieces: int | None = None,
+    sort: str = "created_desc",
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[tuple[CollectionItem, Puzzle]], int]:
+    """Search + filters + pagination across all the user's workspaces."""
+    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    if not workspace_ids:
+        return [], 0
+
+    filtered = _apply_filters(
+        _items_join(workspace_ids),
+        q=q,
+        status=status,
+        brand=brand,
+        tag=tag,
+        min_pieces=min_pieces,
+        max_pieces=max_pieces,
+    )
+
+    id_subquery = filtered.with_only_columns(CollectionItem.id).distinct().subquery()
+    total = (
+        await session.execute(select(func.count()).select_from(id_subquery))
+    ).scalar_one()
+
+    order = {
+        "created_desc": CollectionItem.created_at.desc(),
+        "created_asc": CollectionItem.created_at.asc(),
+        "title_asc": Puzzle.title.asc(),
+        "pieces_desc": Puzzle.piece_count.desc(),
+        "pieces_asc": Puzzle.piece_count.asc(),
+    }.get(sort, CollectionItem.created_at.desc())
+
+    stmt = filtered.order_by(order).offset(offset).limit(limit)
+    rows = (await session.execute(stmt)).all()
+    return [(row[0], row[1]) for row in rows], total
+
+
+async def update_item(
+    session: AsyncSession,
+    item_id: uuid.UUID,
+    user_id: uuid.UUID,
+    patch: ItemUpdate,
+) -> tuple[CollectionItem, Puzzle]:
+    """Update item fields. Lent-out rules (build plan §4):
+    - moving to lent_out requires a borrower; lent_out_at defaults to today
+    - leaving lent_out clears borrower and lent_out_at
+    """
+    pair = await get_item_for_user(session, item_id, user_id)
+    if pair is None:
+        raise ItemNotFound()
+    item = pair[0]
+
+    for field, value in patch.model_dump(exclude_unset=True).items():
+        if field in {"tags", "status", "borrower", "lent_out_at"}:
+            continue
+        setattr(item, field, value)
+
+    if patch.status is not None and patch.status != item.status:
+        if patch.status == STATUS_LENT_OUT:
+            borrower = patch.borrower or item.borrower
+            if not borrower:
+                raise LenderError("BORROWER_REQUIRED")
+            item.borrower = borrower
+            item.lent_out_at = patch.lent_out_at or date.today()
+        else:
+            item.borrower = None
+            item.lent_out_at = None
+        item.status = patch.status
+    elif item.status == STATUS_LENT_OUT and patch.borrower:
+        # Already lent out; update the borrower without a status change.
+        item.borrower = patch.borrower
+
+    if patch.tags is not None:
+        await _set_tags(session, item, patch.tags)
+
+    await session.commit()
+    return await get_item_pair(session, item.id)
+
+
+async def delete_item(session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    pair = await get_item_for_user(session, item_id, user_id)
+    if pair is None:
+        raise ItemNotFound()
+    await session.delete(pair[0])
+    await session.commit()
+
+
+async def _set_tags(session: AsyncSession, item: CollectionItem, names: list[str]) -> None:
+    """Replace the item's tags with the given names (tags are created as needed)."""
+    normalized = list(dict.fromkeys(normalize_tag_name(n) for n in names if normalize_tag_name(n)))
+
+    await session.execute(
+        delete(TagLink).where(TagLink.item_id == item.id)
+    )
+    for name in normalized:
+        stmt = select(Tag).where(Tag.workspace_id == item.workspace_id, Tag.name == name)
+        tag = (await session.execute(stmt)).scalar_one_or_none()
+        if tag is None:
+            tag = Tag(workspace_id=item.workspace_id, name=name)
+            session.add(tag)
+            await session.flush()
+        session.add(TagLink(tag_id=tag.id, item_id=item.id))
+    await session.flush()
+
+
+async def tag_names_map(
+    session: AsyncSession, item_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[str]]:
+    """All tags for the given items in one query."""
+    if not item_ids:
+        return {}
+    stmt = (
+        select(TagLink.item_id, Tag.name)
+        .join(Tag, Tag.id == TagLink.tag_id)
+        .where(TagLink.item_id.in_(item_ids))
+        .order_by(Tag.name)
+    )
+    result: dict[uuid.UUID, list[str]] = {}
+    for item_id, name in (await session.execute(stmt)).all():
+        result.setdefault(item_id, []).append(name)
+    return result
+
+
+async def list_tags(session: AsyncSession, user_id: uuid.UUID) -> list[Tag]:
+    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    if not workspace_ids:
+        return []
+    stmt = select(Tag).where(Tag.workspace_id.in_(workspace_ids)).order_by(func.lower(Tag.name))
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def export_rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
+    """Full collection export as plain dicts (router renders CSV or JSON)."""
+    # Deferred import: completions imports this module for its scoped item
+    # check, so a top-level import would be circular at load time.
+    from app.modules.completions import service as completions_service
+
+    pairs, _total = await list_items(session, user_id, limit=1_000_000)
+    item_ids = [item.id for item, _ in pairs]
+    tags = await tag_names_map(session, item_ids)
+    counts = await completions_service.count_by_item(session, item_ids)
+
+    return [
+        {
+            "id": str(item.id),
+            "workspace_id": str(item.workspace_id),
+            "brand": puzzle.brand,
+            "title": puzzle.title,
+            "piece_count": puzzle.piece_count,
+            "artist": puzzle.artist,
+            "dimensions": puzzle.dimensions,
+            "barcode": puzzle.barcode,
+            "status": item.status,
+            "storage_location": item.storage_location,
+            "missing_pieces": item.missing_pieces,
+            "difficulty_rating": item.difficulty_rating,
+            "borrower": item.borrower,
+            "lent_out_at": item.lent_out_at.isoformat() if item.lent_out_at else None,
+            "notes": item.notes,
+            "tags": tags.get(item.id, []),
+            "completions_count": counts.get(item.id, 0),
+            "created_at": item.created_at.isoformat(),
+        }
+        for item, puzzle in pairs
+    ]

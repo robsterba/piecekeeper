@@ -53,7 +53,7 @@ test("log in, switch themes, log out, log back in", async ({ page, request }) =>
   await page.getByRole("button", { name: "Log in" }).click();
 
   // Logged in: home page with the app header and version badge.
-  await expect(page.getByRole("heading", { name: /welcome/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await expect(page.locator(".app-title")).toHaveText("PieceKeeper");
   await expect(page.locator(".version-badge")).toHaveText("v0.1.0");
 
@@ -82,7 +82,7 @@ test("log in, switch themes, log out, log back in", async ({ page, request }) =>
   await page.getByLabel("Email").fill(ADMIN_EMAIL);
   await page.getByLabel("Password").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: /welcome/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
 });
 
 test("register with an invite token, then log in again after logout", async ({
@@ -99,7 +99,7 @@ test("register with an invite token, then log in again after logout", async ({
   await page.getByRole("button", { name: "Register" }).click();
 
   // Registration logs the new user in and lands on home.
-  await expect(page.getByRole("heading", { name: /welcome/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await expect(page.locator(".version-badge")).toHaveText("v0.1.0");
 
   // Theme toggle works for the new user too.
@@ -112,7 +112,7 @@ test("register with an invite token, then log in again after logout", async ({
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("longenough123");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: /welcome/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
 });
 
 test("login rejects a wrong password with a friendly error", async ({

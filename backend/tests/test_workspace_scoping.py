@@ -5,19 +5,13 @@ its owner (or the superuser). These paths are the scoping core the plan wants
 at 100% coverage.
 """
 
-import uuid
-
 import pytest
 
-from tests.conftest import bearer, create_invite, make_user, personal_workspace
+from tests.conftest import _email, bearer, create_invite, make_user, personal_workspace
 
 BOB_PASSWORD = "bobpassword123"
 CAROL_PASSWORD = "carolpassword123"
 DAVE_PASSWORD = "davepassword123"
-
-
-def _email(prefix: str) -> str:
-    return f"{prefix}-{uuid.uuid4().hex[:8]}@example.com"
 
 
 @pytest.fixture(scope="session")

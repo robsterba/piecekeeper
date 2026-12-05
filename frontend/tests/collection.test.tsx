@@ -1,0 +1,285 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AuthProvider } from "../src/auth/AuthContext";
+import { ThemeProvider } from "../src/theme/ThemeContext";
+import { StatusBadge } from "../src/components/StatusBadge";
+import { ItemCard } from "../src/components/ItemCard";
+import { CollectionPage } from "../src/pages/CollectionPage";
+import { AddItemPage } from "../src/pages/AddItemPage";
+import { StatsPage } from "../src/pages/StatsPage";
+import { formatDuration, type CollectionItemOut } from "../src/api/collection";
+import { ApiError } from "../src/api/client";
+
+vi.mock("../src/api/collection", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api/collection")>();
+  return {
+    ...actual,
+    listItems: vi.fn(),
+    addItem: vi.fn(),
+    fetchStatsSummary: vi.fn(),
+    downloadExport: vi.fn(),
+  };
+});
+
+import { addItem, fetchStatsSummary, listItems } from "../src/api/collection";
+
+function makeItem(
+  overrides: Partial<CollectionItemOut> = {},
+  puzzle: Partial<CollectionItemOut["puzzle"]> = {},
+): CollectionItemOut {
+  return {
+    id: "item-1",
+    workspace_id: "ws-1",
+    status: "unopened",
+    storage_location: null,
+    missing_pieces: 0,
+    difficulty_rating: null,
+    borrower: null,
+    lent_out_at: null,
+    notes: null,
+    created_at: "2025-12-01T10:00:00Z",
+    updated_at: "2025-12-01T10:00:00Z",
+    tags: [],
+    completions_count: 0,
+    puzzle: {
+      id: "puzzle-1",
+      barcode: null,
+      brand: "Ravensburger",
+      title: "Blossom Bounty",
+      piece_count: 1000,
+      artist: null,
+      dimensions: null,
+      image_url: null,
+      source: "user",
+      verified: false,
+      ...puzzle,
+    },
+    ...overrides,
+  };
+}
+
+function renderPage(page: React.ReactElement) {
+  return render(
+    <ThemeProvider>
+      <AuthProvider>
+        <MemoryRouter>{page}</MemoryRouter>
+      </AuthProvider>
+    </ThemeProvider>,
+  );
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("formatDuration", () => {
+  it("formats hours and minutes", () => {
+    expect(formatDuration(3600)).toBe("1h");
+    expect(formatDuration(6300)).toBe("1h 45m");
+    expect(formatDuration(1500)).toBe("25m");
+    expect(formatDuration(0)).toBe("untimed");
+  });
+});
+
+describe("StatusBadge", () => {
+  it("renders the friendly label for every status", () => {
+    for (const [status, label] of [
+      ["unopened", "Unopened"],
+      ["in_progress", "In progress"],
+      ["completed", "Completed"],
+      ["lent_out", "Lent out"],
+      ["traded_away", "Traded away"],
+      ["wishlist", "Wishlist"],
+    ] as const) {
+      const { unmount } = render(<StatusBadge status={status} />);
+      expect(screen.getByText(label)).toBeInTheDocument();
+      unmount();
+    }
+  });
+});
+
+describe("ItemCard", () => {
+  it("shows title, brand, piece count, and the status stripe class", () => {
+    render(
+      <MemoryRouter>
+        <ItemCard item={makeItem()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Blossom Bounty")).toBeVisible();
+    expect(screen.getByText("Ravensburger")).toBeVisible();
+    expect(screen.getByText("1,000 pieces")).toBeVisible();
+    expect(screen.getByText("Unopened")).toBeVisible();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/items/item-1");
+    expect(link.className).toContain("item-card-unopened");
+  });
+
+  it("shows the borrower and solve count when present", () => {
+    render(
+      <MemoryRouter>
+        <ItemCard
+          item={makeItem({ status: "lent_out", borrower: "Sam", completions_count: 2 })}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Lent to Sam")).toBeVisible();
+    expect(screen.getByText("Solved 2 times")).toBeVisible();
+  });
+});
+
+describe("CollectionPage", () => {
+  it("renders items from the API", async () => {
+    vi.mocked(listItems).mockResolvedValue({
+      items: [
+        makeItem(),
+        makeItem(
+          { id: "item-2", status: "completed", completions_count: 1 },
+          { id: "puzzle-2", title: "Winter Scene" },
+        ),
+      ],
+      total: 2,
+    });
+    renderPage(<CollectionPage />);
+    expect(await screen.findByText("Blossom Bounty")).toBeVisible();
+    expect(screen.getByText("Winter Scene")).toBeVisible();
+    // The badge, not the filter dropdown option.
+    expect(screen.getByText("Completed", { selector: ".badge" })).toBeVisible();
+    expect(listItems).toHaveBeenCalledWith(expect.objectContaining({ limit: 24 }));
+  });
+
+  it("shows the empty state with a call to action", async () => {
+    vi.mocked(listItems).mockResolvedValue({ items: [], total: 0 });
+    renderPage(<CollectionPage />);
+    expect(await screen.findByText(/Your collection is empty/i)).toBeVisible();
+    // Both the header and the empty state offer "Add puzzle".
+    expect(screen.getAllByRole("link", { name: /add puzzle/i }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("passes search input to the API", async () => {
+    vi.mocked(listItems).mockResolvedValue({ items: [], total: 0 });
+    const user = userEvent.setup();
+    renderPage(<CollectionPage />);
+    await user.type(screen.getByLabelText(/search collection/i), "ravens");
+    await waitFor(() => {
+      expect(listItems).toHaveBeenLastCalledWith(expect.objectContaining({ q: "ravens" }));
+    });
+  });
+
+  it("shows API errors without crashing", async () => {
+    vi.mocked(listItems).mockRejectedValue(new Error("boom"));
+    renderPage(<CollectionPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
+  });
+});
+
+describe("AddItemPage", () => {
+  it("submits the minimal puzzle payload", async () => {
+    vi.mocked(addItem).mockResolvedValue(makeItem());
+    const user = userEvent.setup();
+    renderPage(<AddItemPage />);
+
+    await user.type(screen.getByLabelText(/^brand \*/i), "Ravensburger");
+    await user.type(screen.getByLabelText(/^title \*/i), "Blossom Bounty");
+    await user.type(screen.getByLabelText(/^pieces \*/i), "1000");
+    await user.click(screen.getByRole("button", { name: /add to collection/i }));
+
+    await waitFor(() => {
+      expect(addItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          puzzle: expect.objectContaining({
+            brand: "Ravensburger",
+            title: "Blossom Bounty",
+            piece_count: 1000,
+          }),
+          status: "unopened",
+          missing_pieces: 0,
+          tags: [],
+        }),
+      );
+    });
+  });
+
+  it("rejects submission without the required fields", async () => {
+    const user = userEvent.setup();
+    renderPage(<AddItemPage />);
+    await user.click(screen.getByRole("button", { name: /add to collection/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /brand, title, and piece count are required/i,
+    );
+    expect(addItem).not.toHaveBeenCalled();
+  });
+
+  it("asks for the lender when adding directly as lent out", async () => {
+    vi.mocked(addItem).mockResolvedValue(makeItem({ status: "lent_out", borrower: "Sam" }));
+    const user = userEvent.setup();
+    renderPage(<AddItemPage />);
+
+    await user.type(screen.getByLabelText(/^brand \*/i), "Ravensburger");
+    await user.type(screen.getByLabelText(/^title \*/i), "Winter Scene");
+    await user.type(screen.getByLabelText(/^pieces \*/i), "500");
+    await user.selectOptions(screen.getByLabelText(/^status/i), "lent_out");
+    await user.type(screen.getByLabelText(/^lent to \*/i), "Sam");
+    await user.click(screen.getByRole("button", { name: /add to collection/i }));
+
+    await waitFor(() => {
+      expect(addItem).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "lent_out", borrower: "Sam" }),
+      );
+    });
+  });
+
+  it("surfaces API validation errors", async () => {
+    vi.mocked(addItem).mockRejectedValue(
+      new ApiError(422, "BORROWER_REQUIRED: lender name is required for lent_out status"),
+    );
+    const user = userEvent.setup();
+    renderPage(<AddItemPage />);
+    await user.type(screen.getByLabelText(/^brand \*/i), "B");
+    await user.type(screen.getByLabelText(/^title \*/i), "T");
+    await user.type(screen.getByLabelText(/^pieces \*/i), "100");
+    await user.click(screen.getByRole("button", { name: /add to collection/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/BORROWER_REQUIRED/i);
+  });
+});
+
+describe("StatsPage", () => {
+  it("renders summary cards and the bucket table", async () => {
+    vi.mocked(fetchStatsSummary).mockResolvedValue({
+      completions: 3,
+      total_active_seconds: 39000,
+      total_pieces: 4500,
+      pieces_per_minute: 6.92,
+      by_bucket: [
+        { label: "<500", completions: 0, total_active_seconds: 0, total_pieces: 0, pieces_per_minute: 0 },
+        { label: "500-999", completions: 1, total_active_seconds: 3000, total_pieces: 500, pieces_per_minute: 10 },
+        { label: "1000-1499", completions: 1, total_active_seconds: 6000, total_pieces: 1000, pieces_per_minute: 10 },
+        { label: "1500-1999", completions: 0, total_active_seconds: 0, total_pieces: 0, pieces_per_minute: 0 },
+        { label: "2000-2999", completions: 0, total_active_seconds: 0, total_pieces: 0, pieces_per_minute: 0 },
+        { label: "3000+", completions: 1, total_active_seconds: 30000, total_pieces: 3000, pieces_per_minute: 6 },
+      ],
+    });
+    renderPage(<StatsPage />);
+    expect(await screen.findByText("puzzles completed")).toBeVisible();
+    expect(screen.getByText("3")).toBeVisible();
+    expect(screen.getByText("4,500")).toBeVisible();
+    expect(screen.getByText("6.9")).toBeVisible(); // pieces/min, 1 decimal
+    expect(screen.getByText("500-999")).toBeVisible();
+    expect(screen.getByText("3000+")).toBeVisible();
+  });
+
+  it("prompts to log completions when empty", async () => {
+    vi.mocked(fetchStatsSummary).mockResolvedValue({
+      completions: 0,
+      total_active_seconds: 0,
+      total_pieces: 0,
+      pieces_per_minute: 0,
+      by_bucket: [],
+    });
+    renderPage(<StatsPage />);
+    expect(await screen.findByText(/log completions to see your speed/i)).toBeVisible();
+  });
+});

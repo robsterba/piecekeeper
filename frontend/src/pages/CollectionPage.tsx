@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import {
+  ITEM_STATUSES,
+  STATUS_LABELS,
+  downloadExport,
+  listItems,
+  type CollectionItemOut,
+} from "../api/collection";
+import { ApiError } from "../api/client";
+import { ItemCard } from "../components/ItemCard";
+
+const PAGE_SIZE = 24;
+
+export function CollectionPage() {
+  const [items, setItems] = useState<CollectionItemOut[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [tag, setTag] = useState("");
+  const [sort, setSort] = useState("created_desc");
+  const [offset, setOffset] = useState(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await listItems({
+        q,
+        status,
+        tag,
+        sort,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      setItems(page.items);
+      setTotal(page.total);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : "Could not load the collection");
+    } finally {
+      setLoading(false);
+    }
+  }, [q, status, tag, sort, offset]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Reset pagination whenever the query changes.
+  useEffect(() => {
+    setOffset(0);
+  }, [q, status, tag, sort]);
+
+  const hasFilters = q !== "" || status !== "" || tag !== "";
+  const page = Math.floor(offset / PAGE_SIZE) + 1;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Collection</h1>
+        <div className="page-actions">
+          <Link to="/stats" className="btn btn-secondary">
+            Stats
+          </Link>
+          <button type="button" className="btn btn-secondary" onClick={() => void downloadExport("csv")}>
+            Export CSV
+          </button>
+          <Link to="/items/new" className="btn">
+            Add puzzle
+          </Link>
+        </div>
+      </div>
+
+      <div className="filter-bar">
+        <input
+          type="search"
+          placeholder="Search brand, title, artist…"
+          value={q}
+          onChange={(event) => setQ(event.target.value)}
+          aria-label="Search collection"
+        />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+          <option value="">All statuses</option>
+          {ITEM_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort order">
+          <option value="created_desc">Newest first</option>
+          <option value="title_asc">Title A-Z</option>
+          <option value="pieces_desc">Most pieces</option>
+          <option value="pieces_asc">Fewest pieces</option>
+        </select>
+        <input
+          type="text"
+          placeholder="Tag"
+          value={tag}
+          onChange={(e) => setTag(e.target.value)}
+          aria-label="Filter by tag"
+        />
+      </div>
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {loading && items.length === 0 ? <p className="empty-state">Loading…</p> : null}
+
+      {!loading && items.length === 0 ? (
+        <div className="empty-state">
+          <p>
+            {hasFilters
+              ? "Nothing matches those filters."
+              : "Your collection is empty. Add your first puzzle — it takes under 30 seconds."}
+          </p>
+          {!hasFilters ? (
+            <Link to="/items/new" className="btn">
+              Add puzzle
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="collection-grid">
+        {items.map((item) => (
+          <ItemCard key={item.id} item={item} />
+        ))}
+      </div>
+
+      {total > PAGE_SIZE ? (
+        <div className="pagination">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+          >
+            Previous
+          </button>
+          <span className="muted">
+            Page {page} of {pages}
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={offset + PAGE_SIZE >= total}
+            onClick={() => setOffset(offset + PAGE_SIZE)}
+          >
+            Next
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

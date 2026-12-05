@@ -1,0 +1,239 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { ApiError } from "../api/client";
+import {
+  ITEM_STATUSES,
+  STATUS_LABELS,
+  deleteCompletion,
+  deleteItem,
+  formatDuration,
+  getItem,
+  listCompletions,
+  updateItem,
+  type CollectionItemOut,
+  type CompletionOut,
+  type ItemStatus,
+} from "../api/collection";
+import { StatusBadge } from "../components/StatusBadge";
+
+export function ItemDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [item, setItem] = useState<CollectionItemOut | null>(null);
+  const [completions, setCompletions] = useState<CompletionOut[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [borrower, setBorrower] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const reload = useCallback(async () => {
+    if (!id) return;
+    setError(null);
+    try {
+      const [fetched, solved] = await Promise.all([
+        getItem(id),
+        listCompletions(id),
+      ]);
+      setItem(fetched);
+      setCompletions(solved);
+      setBorrower(fetched.borrower ?? "");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : "Could not load the puzzle");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  async function changeStatus(next: ItemStatus) {
+    if (!item) return;
+    setStatusError(null);
+    if (next === "lent_out" && !borrower.trim()) {
+      setStatusError("Who is borrowing it? A lender name is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await updateItem(item.id, {
+        status: next,
+        ...(next === "lent_out" ? { borrower: borrower.trim() } : {}),
+      });
+      setItem(updated);
+      setBorrower(updated.borrower ?? "");
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.detail : "Could not update the status");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveBorrower() {
+    if (!item) return;
+    setStatusError(null);
+    if (!borrower.trim()) {
+      setStatusError("A lender name is required while the puzzle is lent out.");
+      return;
+    }
+    setSaving(true);
+    try {
+      setItem(await updateItem(item.id, { borrower: borrower.trim() }));
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.detail : "Could not save the lender");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveTags(tagsText: string) {
+    if (!item) return;
+    const tags = tagsText.split(",").map((t) => t.trim()).filter(Boolean);
+    setItem(await updateItem(item.id, { tags }));
+  }
+
+  async function onDelete() {
+    if (!item) return;
+    if (!window.confirm(`Remove "${item.puzzle.title}" from your collection?`)) return;
+    await deleteItem(item.id);
+    navigate("/");
+  }
+
+  async function onDeleteCompletion(completionId: string) {
+    await deleteCompletion(completionId);
+    void reload();
+  }
+
+  if (error && !item) {
+    return (
+      <div className="page">
+        <p className="form-error" role="alert">{error}</p>
+        <Link to="/" className="btn btn-secondary">Back to collection</Link>
+      </div>
+    );
+  }
+  if (!item) return <div className="page"><p className="empty-state">Loading…</p></div>;
+
+  const completable = item.status !== "wishlist" && item.status !== "traded_away";
+
+  return (
+    <div className="page page-narrow">
+      <div className="page-head">
+        <div>
+          <Link to="/" className="back-link">Collection</Link>
+          <h1>{item.puzzle.title}</h1>
+          <StatusBadge status={item.status} />
+        </div>
+        <div className="page-actions">
+          {completable ? (
+            <Link to={`/items/${item.id}/log`} className="btn">
+              Log completion
+            </Link>
+          ) : null}
+          <button type="button" className="btn btn-secondary" onClick={() => void onDelete()}>
+            Remove
+          </button>
+        </div>
+      </div>
+
+      <div className="card form-stack">
+        <div className="detail-grid">
+          <div><span className="muted">Brand</span><span>{item.puzzle.brand}</span></div>
+          <div><span className="muted">Pieces</span><span>{item.puzzle.piece_count.toLocaleString()}</span></div>
+          {item.puzzle.artist ? (
+            <div><span className="muted">Artist</span><span>{item.puzzle.artist}</span></div>
+          ) : null}
+          {item.puzzle.dimensions ? (
+            <div><span className="muted">Finished size</span><span>{item.puzzle.dimensions}</span></div>
+          ) : null}
+          {item.puzzle.barcode ? (
+            <div><span className="muted">Barcode</span><span>{item.puzzle.barcode}</span></div>
+          ) : null}
+          {item.storage_location ? (
+            <div><span className="muted">Stored at</span><span>{item.storage_location}</span></div>
+          ) : null}
+          {item.difficulty_rating ? (
+            <div><span className="muted">Difficulty</span><span>{item.difficulty_rating}/5</span></div>
+          ) : null}
+          {item.missing_pieces > 0 ? (
+            <div><span className="muted">Missing pieces</span><span>{item.missing_pieces}</span></div>
+          ) : null}
+        </div>
+
+        <label>
+          Status
+          <select
+            value={item.status}
+            disabled={saving}
+            onChange={(e) => void changeStatus(e.target.value as ItemStatus)}
+          >
+            {ITEM_STATUSES.map((s) => (
+              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+            ))}
+          </select>
+        </label>
+        {item.status === "lent_out" ? (
+          <div className="form-row">
+            <label>
+              Lent to
+              <input value={borrower} onChange={(e) => setBorrower(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-secondary" onClick={() => void onSaveBorrower()}>
+              Save lender
+            </button>
+          </div>
+        ) : null}
+        {item.lent_out_at ? <p className="muted">Lent out since {item.lent_out_at}</p> : null}
+        {statusError ? <p className="form-error" role="alert">{statusError}</p> : null}
+
+        <label>
+          Tags (comma-separated)
+          <input
+            defaultValue={item.tags.join(", ")}
+            onBlur={(e) => void onSaveTags(e.target.value)}
+          />
+        </label>
+
+        {item.notes ? (
+          <div>
+            <span className="muted">Notes</span>
+            <p>{item.notes}</p>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="card form-stack">
+        <h2>Completions ({completions.length})</h2>
+        {completions.length === 0 ? (
+          <p className="muted">
+            No completions logged yet.{" "}
+            {completable ? "Solved it? Log the time — that is where the stats come from." : ""}
+          </p>
+        ) : (
+          <ul className="completion-list">
+            {completions.map((c) => (
+              <li key={c.id} className="completion-row">
+                <div>
+                  <strong>{formatDuration(c.active_seconds)}</strong>
+                  <span className="muted"> on {c.finished_at}</span>
+                  <span className="muted">
+                    {" "}
+                    · {c.pieces_per_minute} pieces/min · {c.mode}
+                    {c.group_size > 1 ? ` · group of ${c.group_size}` : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={() => void onDeleteCompletion(c.id)}
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

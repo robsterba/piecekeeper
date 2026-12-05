@@ -1,0 +1,81 @@
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.modules.catalog.schemas import PuzzleCreate, PuzzleOut
+from app.modules.collection.models import ITEM_STATUSES
+
+
+class ItemCreate(BaseModel):
+    """Add a puzzle to a workspace: new catalog fields or an existing puzzle id."""
+
+    workspace_id: uuid.UUID | None = None  # default: the user's personal workspace
+    puzzle_id: uuid.UUID | None = None
+    puzzle: PuzzleCreate | None = None
+    status: str = "unopened"
+    storage_location: str | None = Field(default=None, max_length=200)
+    missing_pieces: int = Field(default=0, ge=0)
+    difficulty_rating: int | None = Field(default=None, ge=1, le=5)
+    borrower: str | None = Field(default=None, max_length=200)
+    lent_out_at: date | None = None
+    notes: str | None = None
+    tags: list[str] = []
+
+    @model_validator(mode="after")
+    def exactly_one_puzzle_source(self) -> "ItemCreate":
+        if (self.puzzle_id is None) == (self.puzzle is None):
+            raise ValueError("Provide either puzzle fields or puzzle_id, not both")
+        if self.status not in ITEM_STATUSES:
+            raise ValueError(f"status must be one of {', '.join(ITEM_STATUSES)}")
+        if self.status == "lent_out" and not self.borrower:
+            raise ValueError("borrower is required when status is lent_out")
+        return self
+
+
+class ItemUpdate(BaseModel):
+    status: str | None = None
+    storage_location: str | None = Field(default=None, max_length=200)
+    missing_pieces: int | None = Field(default=None, ge=0)
+    difficulty_rating: int | None = Field(default=None, ge=1, le=5)
+    borrower: str | None = Field(default=None, max_length=200)
+    lent_out_at: date | None = None
+    notes: str | None = None
+    tags: list[str] | None = None
+
+    @model_validator(mode="after")
+    def validate_status(self) -> "ItemUpdate":
+        if self.status is not None and self.status not in ITEM_STATUSES:
+            raise ValueError(f"status must be one of {', '.join(ITEM_STATUSES)}")
+        return self
+
+
+class CollectionItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    status: str
+    storage_location: str | None
+    missing_pieces: int
+    difficulty_rating: int | None
+    borrower: str | None
+    lent_out_at: date | None
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+    tags: list[str] = []
+    puzzle: PuzzleOut
+    completions_count: int
+
+
+class CollectionListOut(BaseModel):
+    items: list[CollectionItemOut]
+    total: int
+
+
+class TagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str

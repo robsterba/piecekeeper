@@ -109,6 +109,12 @@ async def get_membership_role(
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
+async def list_workspace_ids(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Service interface for other modules: workspaces this user may see at all."""
+    stmt = select(Membership.workspace_id).where(Membership.user_id == user_id)
+    return list((await session.execute(stmt)).scalars().all())
+
+
 async def create_invite(
     session: AsyncSession,
     workspace_id: uuid.UUID,
