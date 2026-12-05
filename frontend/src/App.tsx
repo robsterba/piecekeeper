@@ -8,6 +8,7 @@ import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoginPage } from "./pages/LoginPage";
 import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ScanPage } from "./pages/ScanPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StatsPage } from "./pages/StatsPage";
 
@@ -42,6 +43,14 @@ export default function App() {
           element={
             <Protected>
               <AddItemPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/scan"
+          element={
+            <Protected>
+              <ScanPage />
             </Protected>
           }
         />

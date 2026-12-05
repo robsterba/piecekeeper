@@ -15,6 +15,7 @@ import {
   type CompletionOut,
   type ItemStatus,
 } from "../api/collection";
+import { CompletionPhotos } from "../components/CompletionPhotos";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function ItemDetailPage() {
@@ -229,6 +230,7 @@ export function ItemDetailPage() {
                 >
                   Delete
                 </button>
+                <CompletionPhotos completionId={c.id} />
               </li>
             ))}
           </ul>

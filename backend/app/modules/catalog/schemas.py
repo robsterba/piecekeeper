@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,3 +29,17 @@ class PuzzleOut(BaseModel):
     image_url: str | None
     source: str
     verified: bool
+
+
+class LookupOut(BaseModel):
+    """Scan result (plan §6): a match, or not_found with a fast manual path.
+
+    not_found is a normal outcome (barcode coverage is poor, plan §13) and
+    never blocks adding a puzzle; the client pre-fills the manual form with
+    the scanned barcode either way.
+    """
+
+    status: Literal["found", "not_found"]
+    puzzle: PuzzleOut | None = None
+    source: Literal["catalog", "community", "provider"] | None = None
+    confidence: float = Field(ge=0.0, le=1.0)

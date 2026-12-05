@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import {
@@ -9,6 +9,7 @@ import {
   type ItemCreate,
   type ItemStatus,
 } from "../api/collection";
+import { enqueueAdd, isNetworkError } from "../offline/queue";
 
 const EMPTY = {
   brand: "",
@@ -30,7 +31,13 @@ const EMPTY = {
 /** Add a puzzle: brand, title, and piece count carry the flow; the rest is optional. */
 export function AddItemPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState(EMPTY);
+  const [searchParams] = useSearchParams();
+  // Prefill from the scan flow (plan §6 step 5): a looked-up barcode rides
+  // along in the query string so manual entry never retypes it.
+  const [form, setForm] = useState(() => ({
+    ...EMPTY,
+    barcode: searchParams.get("barcode") ?? "",
+  }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -71,6 +78,13 @@ export function AddItemPage() {
       const item = await addItem(body);
       navigate(`/items/${item.id}`);
     } catch (err) {
+      if (isNetworkError(err)) {
+        // Offline (plan §12): park the add and let the collection page sync
+        // it when connectivity returns.
+        enqueueAdd(body);
+        navigate("/?queued=added");
+        return;
+      }
       setError(err instanceof ApiError ? err.detail : "Could not save the puzzle");
       setSaving(false);
     }

@@ -1,13 +1,13 @@
 """Background worker application (procrastinate, Postgres-backed task queue).
 
-Same image as the API, different entrypoint ("one image, two roles"). Phase 0
-wires the transport and schema; real tasks (image processing, barcode
-lookups) register on this app from Phase 2 onward.
+Same image as the API, different entrypoint ("one image, two roles"). The
+queue app and the defer helper live in ``app.core.tasks``; this module is the
+worker entrypoint: it registers the task modules and exposes ``procrastinate_app``
+for the CLI (``procrastinate -a app.worker.procrastinate_app worker``).
 """
 
-from procrastinate import App, PsycopgConnector
+from app.core.tasks import procrastinate_app, register_tasks
 
-from app.core.config import get_settings
+__all__ = ["procrastinate_app"]  # CLI: procrastinate -a app.worker.procrastinate_app
 
-connector = PsycopgConnector(conninfo=get_settings().postgres_dsn)
-procrastinate_app = App(connector=connector)
+register_tasks()

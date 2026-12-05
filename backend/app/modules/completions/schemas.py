@@ -30,3 +30,16 @@ class CompletionOut(BaseModel):
     created_at: datetime
     piece_count: int
     pieces_per_minute: float
+
+
+class PhotoOut(BaseModel):
+    """Photo metadata plus signed media URLs (plan §8: signed-URL serving)."""
+
+    id: uuid.UUID
+    completion_id: uuid.UUID
+    width: int
+    height: int
+    created_at: datetime
+    url: str
+    web_url: str
+    thumb_url: str

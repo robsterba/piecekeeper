@@ -26,6 +26,12 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-[]}
       ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
       REFRESH_TOKEN_TTL_SECONDS: ${REFRESH_TOKEN_TTL_SECONDS:-2592000}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/media}
+      MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-15728640}
+      LOOKUP_PROVIDERS: ${LOOKUP_PROVIDERS:-[]}
+    volumes:
+      - media-data:/data/media
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -45,6 +51,11 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-piecekeeper}:${POSTGRES_PASSWORD:-piecekeeper}@db:5432/${POSTGRES_DB:-piecekeeper}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/media}
+      LOOKUP_PROVIDERS: ${LOOKUP_PROVIDERS:-[]}
+    volumes:
+      - media-data:/data/media
     depends_on:
       db:
         condition: service_healthy
@@ -54,3 +65,4 @@ services:
 
 volumes:
   db-data:
+  media-data:

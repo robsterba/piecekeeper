@@ -50,3 +50,22 @@ class Puzzle(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class BarcodeLookup(Base):
+    """Provider-result cache: one row per scanned barcode (build plan §4).
+
+    Records whether the configured providers already ran for a barcode so we
+    never repeat external API calls. A positive result is written to the
+    catalog itself (source="provider"); this row exists to negative-cache
+    misses and to record which provider answered.
+    """
+
+    __tablename__ = "barcode_lookup"
+
+    barcode: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    found: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

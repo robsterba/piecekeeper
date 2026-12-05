@@ -10,6 +10,7 @@ import {
 } from "../api/collection";
 import { ApiError } from "../api/client";
 import { ItemCard } from "../components/ItemCard";
+import { flushQueue, getQueuedAdds } from "../offline/queue";
 
 const PAGE_SIZE = 24;
 
@@ -18,6 +19,8 @@ export function CollectionPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [queuedCount, setQueuedCount] = useState(getQueuedAdds().length);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -50,10 +53,27 @@ export function CollectionPage() {
     void load();
   }, [load]);
 
-  // Reset pagination whenever the query changes.
+  // Offline adds (plan §12): flush on mount and whenever the browser
+  // reports connectivity; the banner shows what is still waiting.
+  const syncQueue = useCallback(async () => {
+    if (!getQueuedAdds().length) return;
+    const outcome = await flushQueue();
+    setQueuedCount(outcome.pending.length);
+    if (outcome.synced.length) {
+      setNotice(`${outcome.synced.length} offline add${outcome.synced.length > 1 ? "s" : ""} synced.`);
+      await load();
+    }
+    if (outcome.rejected.length) {
+      setNotice(`${outcome.rejected.length} queued add${outcome.rejected.length > 1 ? "s" : ""} could not be saved and were dropped.`);
+    }
+  }, [load]);
+
   useEffect(() => {
-    setOffset(0);
-  }, [q, status, tag, sort]);
+    const onOnline = () => void syncQueue();
+    void syncQueue();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [syncQueue]);
 
   const hasFilters = q !== "" || status !== "" || tag !== "";
   const page = Math.floor(offset / PAGE_SIZE) + 1;
@@ -75,6 +95,18 @@ export function CollectionPage() {
           </Link>
         </div>
       </div>
+
+      {queuedCount > 0 ? (
+        <p className="banner banner-info" data-testid="queued-banner">
+          {queuedCount} add{queuedCount > 1 ? "s" : ""} waiting to sync — will
+          send automatically when you are back online.
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="banner banner-ok" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       <div className="filter-bar">
         <input

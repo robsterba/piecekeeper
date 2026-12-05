@@ -9,7 +9,7 @@ from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.catalog import service
 from app.modules.catalog.models import Puzzle
-from app.modules.catalog.schemas import PuzzleOut
+from app.modules.catalog.schemas import LookupOut, PuzzleOut
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -58,3 +58,29 @@ async def get_puzzle(
     if puzzle is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
     return PuzzleOut.model_validate(puzzle)
+
+
+@router.get(
+    "/lookup",
+    response_model=LookupOut,
+    summary="Resolve a scanned barcode (catalog -> community -> async providers)",
+)
+async def lookup_barcode(
+    barcode: str = Query(min_length=1, max_length=64),
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> LookupOut:
+    """Synchronous local lookup; a miss with providers configured defers the
+    slow provider calls to the worker so the API stays fast (plan §6)."""
+    from app.core.tasks import defer
+    from app.modules.catalog import service
+
+    outcome = await service.lookup_barcode(session, barcode)
+    if outcome.should_enrich:
+        await defer(service.ENRICH_TASK, barcode=outcome.barcode)
+    return LookupOut(
+        status="found" if outcome.puzzle is not None else "not_found",
+        puzzle=PuzzleOut.model_validate(outcome.puzzle) if outcome.puzzle else None,
+        source=outcome.source,
+        confidence=outcome.confidence,
+    )

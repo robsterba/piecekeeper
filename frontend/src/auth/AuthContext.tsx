@@ -75,6 +75,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearAuth();
     localStorage.removeItem(USER_KEY);
+    // SW caches are keyed by URL, not user: on a shared device the next
+    // login must not read the previous user's cached collection.
+    if ("caches" in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((key) => key.startsWith("piecekeeper-"))
+            .map((key) => caches.delete(key)),
+        );
+      } catch {
+        /* cache cleanup is best-effort */
+      }
+    }
     setUser(null);
   }, []);
 

@@ -1,13 +1,15 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.core.media_tokens import verify_photo_signature
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.completions import service
-from app.modules.completions.schemas import CompletionCreate, CompletionOut
+from app.modules.completions.schemas import CompletionCreate, CompletionOut, PhotoOut
 
 router = APIRouter(tags=["completions"])
 
@@ -79,4 +81,75 @@ def _out(completion, piece_count: int) -> CompletionOut:
         created_at=completion.created_at,
         piece_count=piece_count,
         pieces_per_minute=service.pieces_per_minute(completion.active_seconds, piece_count),
+    )
+
+
+@router.post(
+    "/completions/{completion_id}/photos",
+    response_model=PhotoOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Attach a photo to a completion (EXIF stripped at ingest)",
+)
+async def upload_photo(
+    completion_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="Image upload (jpeg/png/webp/heic)")],
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PhotoOut:
+    data = await file.read()
+    try:
+        photo = await service.ingest_photo(session, user.id, completion_id, data)
+    except service.CompletionNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Completion not found") from None
+    except service.PhotoTooLarge:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Photo too large"
+        ) from None
+    except service.PhotoInvalid:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Upload is not a decodable image"
+        ) from None
+    return service.photo_out(photo)
+
+
+@router.get(
+    "/completions/{completion_id}/photos",
+    response_model=list[PhotoOut],
+    summary="List a completion's photos (signed URLs)",
+)
+async def list_photos(
+    completion_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PhotoOut]:
+    try:
+        photos = await service.list_photos(session, user.id, completion_id)
+    except service.CompletionNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Completion not found") from None
+    return [service.photo_out(p) for p in photos]
+
+
+@router.get(
+    "/media/photos/{photo_id}",
+    response_class=Response,
+    summary="Serve a photo variant by expiring signature (no bearer token needed)",
+)
+async def serve_photo(
+    photo_id: uuid.UUID,
+    variant: Annotated[str, Query(pattern="^(original|web|thumb)$")] = service.VARIANT_ORIGINAL,
+    exp: int = Query(...),
+    sig: str = Query(...),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Signed-URL serving keeps local volume and future S3 identical (§8)."""
+    if not verify_photo_signature(str(photo_id), exp, sig):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Invalid or expired signature")
+    photo = await service.get_photo(session, photo_id)
+    data = await service.read_photo_variant(photo, variant) if photo else None
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Photo not found")
+    return Response(
+        content=data,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
     )

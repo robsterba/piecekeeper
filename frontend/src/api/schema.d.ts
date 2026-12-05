@@ -72,6 +72,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve a scanned barcode (catalog -> community -> async providers)
+         * @description Synchronous local lookup; a miss with providers configured defers the
+         *     slow provider calls to the worker so the API stays fast (plan §6).
+         */
+        get: operations["lookup_barcode_api_v1_catalog_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/puzzles": {
         parameters: {
             query?: never;
@@ -212,6 +233,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/completions/{completion_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a completion's photos (signed URLs) */
+        get: operations["list_photos_api_v1_completions__completion_id__photos_get"];
+        put?: never;
+        /** Attach a photo to a completion (EXIF stripped at ingest) */
+        post: operations["upload_photo_api_v1_completions__completion_id__photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invites": {
         parameters: {
             query?: never;
@@ -242,6 +281,26 @@ export interface paths {
         post?: never;
         /** Revoke (delete) an invite (owner or superuser) */
         delete: operations["revoke_invite_api_v1_invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serve a photo variant by expiring signature (no bearer token needed)
+         * @description Signed-URL serving keeps local volume and future S3 identical (§8).
+         */
+        get: operations["serve_photo_api_v1_media_photos__photo_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -356,6 +415,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_photo_api_v1_completions__completion_id__photos_post */
+        Body_upload_photo_api_v1_completions__completion_id__photos_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Image upload (jpeg/png/webp/heic)
+             */
+            file: string;
+        };
         /** BucketOut */
         BucketOut: {
             /** Completions */
@@ -639,6 +707,57 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * LookupOut
+         * @description Scan result (plan §6): a match, or not_found with a fast manual path.
+         *
+         *     not_found is a normal outcome (barcode coverage is poor, plan §13) and
+         *     never blocks adding a puzzle; the client pre-fills the manual form with
+         *     the scanned barcode either way.
+         */
+        LookupOut: {
+            /** Confidence */
+            confidence: number;
+            puzzle?: components["schemas"]["PuzzleOut"] | null;
+            /** Source */
+            source?: ("catalog" | "community" | "provider") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "not_found";
+        };
+        /**
+         * PhotoOut
+         * @description Photo metadata plus signed media URLs (plan §8: signed-URL serving).
+         */
+        PhotoOut: {
+            /**
+             * Completion Id
+             * Format: uuid
+             */
+            completion_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Thumb Url */
+            thumb_url: string;
+            /** Url */
+            url: string;
+            /** Web Url */
+            web_url: string;
+            /** Width */
+            width: number;
         };
         /**
          * PuzzleCreate
@@ -970,6 +1089,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_barcode_api_v1_catalog_lookup_get: {
+        parameters: {
+            query: {
+                barcode: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupOut"];
                 };
             };
             /** @description Validation Error */
@@ -1356,6 +1506,72 @@ export interface operations {
             };
         };
     };
+    list_photos_api_v1_completions__completion_id__photos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_photo_api_v1_completions__completion_id__photos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                completion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_photo_api_v1_completions__completion_id__photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_invites_api_v1_invites_get: {
         parameters: {
             query: {
@@ -1433,6 +1649,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    serve_photo_api_v1_media_photos__photo_id__get: {
+        parameters: {
+            query: {
+                variant?: string;
+                exp: number;
+                sig: string;
+            };
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

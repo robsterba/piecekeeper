@@ -2,11 +2,16 @@
 one session-scoped event loop and API client. Tests never touch SQLite."""
 
 import os
+import tempfile
 import uuid
 
 # Must be set before any app import (tests run without a .env).
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production")
 os.environ.setdefault("REGISTRATION_MODE", "invite")
+# Photos land in a throwaway dir; the upload cap is shrunk so the 413 test
+# can oversize cheaply (tiny test images stay well under it).
+os.environ.setdefault("STORAGE_LOCAL_DIR", tempfile.mkdtemp(prefix="piecekeeper-media-"))
+os.environ.setdefault("MEDIA_MAX_UPLOAD_BYTES", "2048")
 
 import pytest
 from alembic.config import Config

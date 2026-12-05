@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "Body_upload_photo_api_v1_completions__completion_id__photos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Image upload (jpeg/png/webp/heic)",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_photo_api_v1_completions__completion_id__photos_post",
+        "type": "object"
+      },
       "BucketOut": {
         "properties": {
           "completions": {
@@ -729,6 +745,109 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "LookupOut": {
+        "description": "Scan result (plan \u00a76): a match, or not_found with a fast manual path.\n\nnot_found is a normal outcome (barcode coverage is poor, plan \u00a713) and\nnever blocks adding a puzzle; the client pre-fills the manual form with\nthe scanned barcode either way.",
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "puzzle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PuzzleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "catalog",
+                  "community",
+                  "provider"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "found",
+              "not_found"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "confidence"
+        ],
+        "title": "LookupOut",
+        "type": "object"
+      },
+      "PhotoOut": {
+        "description": "Photo metadata plus signed media URLs (plan \u00a78: signed-URL serving).",
+        "properties": {
+          "completion_id": {
+            "format": "uuid",
+            "title": "Completion Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "thumb_url": {
+            "title": "Thumb Url",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "web_url": {
+            "title": "Web Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "completion_id",
+          "width",
+          "height",
+          "created_at",
+          "url",
+          "web_url",
+          "thumb_url"
+        ],
+        "title": "PhotoOut",
+        "type": "object"
+      },
       "PuzzleCreate": {
         "description": "Manual catalog entry fields (inline on the add-item form).",
         "properties": {
@@ -1436,6 +1555,56 @@
           }
         },
         "summary": "Register:Register"
+      }
+    },
+    "/api/v1/catalog/lookup": {
+      "get": {
+        "description": "Synchronous local lookup; a miss with providers configured defers the\nslow provider calls to the worker so the API stays fast (plan \u00a76).",
+        "operationId": "lookup_barcode_api_v1_catalog_lookup_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "barcode",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Barcode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resolve a scanned barcode (catalog -> community -> async providers)",
+        "tags": [
+          "catalog"
+        ]
       }
     },
     "/api/v1/catalog/puzzles": {
@@ -2147,6 +2316,114 @@
         ]
       }
     },
+    "/api/v1/completions/{completion_id}/photos": {
+      "get": {
+        "operationId": "list_photos_api_v1_completions__completion_id__photos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "completion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Completion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhotoOut"
+                  },
+                  "title": "Response List Photos Api V1 Completions  Completion Id  Photos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List a completion's photos (signed URLs)",
+        "tags": [
+          "completions"
+        ]
+      },
+      "post": {
+        "operationId": "upload_photo_api_v1_completions__completion_id__photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "completion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Completion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_photo_api_v1_completions__completion_id__photos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Attach a photo to a completion (EXIF stripped at ingest)",
+        "tags": [
+          "completions"
+        ]
+      }
+    },
     "/api/v1/invites": {
       "get": {
         "operationId": "list_invites_api_v1_invites_get",
@@ -2281,6 +2558,72 @@
         "summary": "Revoke (delete) an invite (owner or superuser)",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/api/v1/media/photos/{photo_id}": {
+      "get": {
+        "description": "Signed-URL serving keeps local volume and future S3 identical (\u00a78).",
+        "operationId": "serve_photo_api_v1_media_photos__photo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": "original",
+              "pattern": "^(original|web|thumb)$",
+              "title": "Variant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exp",
+            "required": true,
+            "schema": {
+              "title": "Exp",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": true,
+            "schema": {
+              "title": "Sig",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve a photo variant by expiring signature (no bearer token needed)",
+        "tags": [
+          "completions"
         ]
       }
     },
