@@ -417,3 +417,123 @@ main {
 }
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-add.is-disabled { opacity: 0.6; pointer-events: none; }
+
+/* ---- Phase 3: speed puzzling (timer, home widget, speed dashboard) -------- */
+
+.timer-hint { margin-top: 0; }
+.timer-card { text-align: center; }
+.timer-item { font-size: 1.05rem; margin: 0; }
+.timer-clock {
+  font-size: clamp(2.8rem, 14vw, 4.5rem);
+  font-variant-numeric: tabular-nums;
+  margin: 0.25rem 0;
+  line-height: 1.1;
+}
+.timer-paused-note {
+  margin: 0 0 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+}
+.timer-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+/* Big touch targets for at-the-table use (plan §7 phone-first). */
+.btn-timer {
+  font-size: 1.25rem;
+  padding: 0.9rem 2rem;
+  min-height: 56px;
+}
+.timer-finish-form {
+  border-top: 1px solid var(--border, #6096BA);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  text-align: left;
+}
+.timer-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.timer-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: left;
+  width: 100%;
+}
+.timer-done { text-align: center; }
+.timer-done-line { font-size: 1.05rem; }
+.timer-done-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.active-timer-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+  padding: 0.7rem 0.9rem;
+}
+.active-timer-info {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.timer-clock-sm {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+.active-timer-actions { display: flex; gap: 0.5rem; }
+
+.speed-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+.speed-record { display: grid; gap: 0.15rem; }
+.speed-record-bucket { font-size: 0.85rem; }
+.speed-chart-wrap { width: 100%; }
+.speed-chart { width: 100%; height: auto; display: block; }
+.chart-grid { stroke: var(--border, #6096BA); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart-axis { stroke: var(--border, #6096BA); stroke-width: 1.5; }
+.chart-label { fill: var(--text-primary); font-size: 12px; }
+.chart-point { fill: var(--accent); opacity: 0.85; }
+
+.speed-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.speed-history-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border, #6096BA);
+  padding-bottom: 0.6rem;
+}
+.speed-history-row:last-child { border-bottom: none; }
+.speed-note { margin: 0.2rem 0 0; font-size: 0.9rem; }
+.chip {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, #6096BA);
+  font-size: 0.78rem;
+}

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Final
 
 from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -7,9 +8,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
-MODE_CASUAL = "casual"
-MODE_SPEED = "speed"
-MODE_COMPETITION = "competition"
+MODE_CASUAL: Final = "casual"
+MODE_SPEED: Final = "speed"
+MODE_COMPETITION: Final = "competition"
 
 COMPLETION_MODES = (MODE_CASUAL, MODE_SPEED, MODE_COMPETITION)
 

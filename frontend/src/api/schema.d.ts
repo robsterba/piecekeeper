@@ -306,6 +306,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/speed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Speed-solve records, scatter points, and recent history */
+        get: operations["speed_stats_api_v1_stats_speed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/summary": {
         parameters: {
             query?: never;
@@ -317,6 +334,108 @@ export interface paths {
         get: operations["stats_summary_api_v1_stats_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a speed-solve timer on a collection item (one active per user) */
+        post: operations["start_timer_api_v1_timers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current user's active timer (404 when none is running) */
+        get: operations["get_active_timer_api_v1_timers_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers/{timer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Discard the timer without logging a completion */
+        delete: operations["discard_timer_api_v1_timers__timer_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers/{timer_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause the running timer (paused intervals never count) */
+        post: operations["pause_timer_api_v1_timers__timer_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers/{timer_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume the paused timer */
+        post: operations["resume_timer_api_v1_timers__timer_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timers/{timer_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the timer and log its speed-mode completion */
+        post: operations["stop_timer_api_v1_timers__timer_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -810,6 +929,99 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /**
+         * SpeedHistoryOut
+         * @description One recent speed completion, with its first photo's signed thumb.
+         */
+        SpeedHistoryOut: {
+            /** Active Seconds */
+            active_seconds: number;
+            /**
+             * Completion Id
+             * Format: uuid
+             */
+            completion_id: string;
+            /**
+             * Finished At
+             * Format: date
+             */
+            finished_at: string;
+            /** Group Size */
+            group_size: number;
+            /** Notes */
+            notes: string | null;
+            /** Piece Count */
+            piece_count: number;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SpeedPointOut
+         * @description One speed completion as a scatter point (pieces/min vs piece count).
+         */
+        SpeedPointOut: {
+            /**
+             * Completion Id
+             * Format: uuid
+             */
+            completion_id: string;
+            /**
+             * Finished At
+             * Format: date
+             */
+            finished_at: string;
+            /** Piece Count */
+            piece_count: number;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SpeedRecordOut
+         * @description Personal best pieces/min for one piece-count bucket (plan §7).
+         *
+         *     Raw active time is included alongside the normalized rate: competitive
+         *     speed puzzling compares raw time on a fixed piece count (§7), while the
+         *     rate makes different sizes comparable.
+         */
+        SpeedRecordOut: {
+            /** Active Seconds */
+            active_seconds: number;
+            /**
+             * Completion Id
+             * Format: uuid
+             */
+            completion_id: string;
+            /**
+             * Finished At
+             * Format: date
+             */
+            finished_at: string;
+            /** Group Size */
+            group_size: number;
+            /** Label */
+            label: string;
+            /** Piece Count */
+            piece_count: number;
+            /** Pieces Per Minute */
+            pieces_per_minute: number;
+            /** Title */
+            title: string;
+        };
+        /** SpeedStatsOut */
+        SpeedStatsOut: {
+            /** History */
+            history: components["schemas"]["SpeedHistoryOut"][];
+            /** Points */
+            points: components["schemas"]["SpeedPointOut"][];
+            /** Records */
+            records: components["schemas"]["SpeedRecordOut"][];
+        };
         /** StatsSummaryOut */
         StatsSummaryOut: {
             /** By Bucket */
@@ -823,6 +1035,13 @@ export interface components {
             /** Total Pieces */
             total_pieces: number;
         };
+        /**
+         * StoppedTimerOut
+         * @description Result of stopping a timer: the speed-mode completion it produced.
+         */
+        StoppedTimerOut: {
+            completion: components["schemas"]["CompletionOut"];
+        };
         /** TagOut */
         TagOut: {
             /**
@@ -832,6 +1051,58 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** TimerCreate */
+        TimerCreate: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+        };
+        /**
+         * TimerOut
+         * @description Timer state as of "now" (server-computed active seconds).
+         */
+        TimerOut: {
+            /** Active Seconds */
+            active_seconds: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Title */
+            item_title: string;
+            /** Piece Count */
+            piece_count: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
+        /** TimerStop */
+        TimerStop: {
+            /**
+             * Group Size
+             * @default 1
+             */
+            group_size: number;
+            /** Notes */
+            notes?: string | null;
         };
         /** TokenPair */
         TokenPair: {
@@ -1698,6 +1969,26 @@ export interface operations {
             };
         };
     };
+    speed_stats_api_v1_stats_speed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedStatsOut"];
+                };
+            };
+        };
+    };
     stats_summary_api_v1_stats_summary_get: {
         parameters: {
             query?: never;
@@ -1714,6 +2005,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsSummaryOut"];
+                };
+            };
+        };
+    };
+    start_timer_api_v1_timers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_active_timer_api_v1_timers_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerOut"];
+                };
+            };
+        };
+    };
+    discard_timer_api_v1_timers__timer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_timer_api_v1_timers__timer_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_timer_api_v1_timers__timer_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_timer_api_v1_timers__timer_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoppedTimerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

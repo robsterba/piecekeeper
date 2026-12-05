@@ -127,9 +127,14 @@ export function ItemDetailPage() {
         </div>
         <div className="page-actions">
           {completable ? (
-            <Link to={`/items/${item.id}/log`} className="btn">
-              Log completion
-            </Link>
+            <>
+              <Link to="/timer" className="btn btn-secondary">
+                Time this solve
+              </Link>
+              <Link to={`/items/${item.id}/log`} className="btn">
+                Log completion
+              </Link>
+            </>
           ) : null}
           <button type="button" className="btn btn-secondary" onClick={() => void onDelete()}>
             Remove

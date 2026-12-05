@@ -10,7 +10,9 @@ import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ScanPage } from "./pages/ScanPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SpeedPage } from "./pages/SpeedPage";
 import { StatsPage } from "./pages/StatsPage";
+import { TimerPage } from "./pages/TimerPage";
 
 function Protected({ children }: { children: React.ReactElement }) {
   const { user, ready } = useAuth();
@@ -75,6 +77,22 @@ export default function App() {
           element={
             <Protected>
               <StatsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/timer"
+          element={
+            <Protected>
+              <TimerPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/speed"
+          element={
+            <Protected>
+              <SpeedPage />
             </Protected>
           }
         />

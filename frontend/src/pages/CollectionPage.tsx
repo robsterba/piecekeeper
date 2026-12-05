@@ -9,6 +9,7 @@ import {
   type CollectionItemOut,
 } from "../api/collection";
 import { ApiError } from "../api/client";
+import { ActiveTimerCard } from "../components/ActiveTimerCard";
 import { ItemCard } from "../components/ItemCard";
 import { flushQueue, getQueuedAdds } from "../offline/queue";
 
@@ -102,6 +103,8 @@ export function CollectionPage() {
           send automatically when you are back online.
         </p>
       ) : null}
+
+      <ActiveTimerCard />
       {notice ? (
         <p className="banner banner-ok" role="status">
           {notice}

@@ -23,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {user ? (
             <>
               <Link to="/scan">Scan</Link>
+              <Link to="/speed">Speed</Link>
               <Link to="/settings">Settings</Link>
               <button type="button" className="btn-secondary btn" onClick={() => void logout()}>
                 Log out

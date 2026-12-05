@@ -1025,6 +1025,195 @@
         "title": "RefreshRequest",
         "type": "object"
       },
+      "SpeedHistoryOut": {
+        "description": "One recent speed completion, with its first photo's signed thumb.",
+        "properties": {
+          "active_seconds": {
+            "title": "Active Seconds",
+            "type": "integer"
+          },
+          "completion_id": {
+            "format": "uuid",
+            "title": "Completion Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "group_size": {
+            "title": "Group Size",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "piece_count": {
+            "title": "Piece Count",
+            "type": "integer"
+          },
+          "pieces_per_minute": {
+            "title": "Pieces Per Minute",
+            "type": "number"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "completion_id",
+          "title",
+          "piece_count",
+          "active_seconds",
+          "pieces_per_minute",
+          "finished_at",
+          "group_size",
+          "notes",
+          "thumb_url"
+        ],
+        "title": "SpeedHistoryOut",
+        "type": "object"
+      },
+      "SpeedPointOut": {
+        "description": "One speed completion as a scatter point (pieces/min vs piece count).",
+        "properties": {
+          "completion_id": {
+            "format": "uuid",
+            "title": "Completion Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "piece_count": {
+            "title": "Piece Count",
+            "type": "integer"
+          },
+          "pieces_per_minute": {
+            "title": "Pieces Per Minute",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "completion_id",
+          "title",
+          "piece_count",
+          "pieces_per_minute",
+          "finished_at"
+        ],
+        "title": "SpeedPointOut",
+        "type": "object"
+      },
+      "SpeedRecordOut": {
+        "description": "Personal best pieces/min for one piece-count bucket (plan \u00a77).\n\nRaw active time is included alongside the normalized rate: competitive\nspeed puzzling compares raw time on a fixed piece count (\u00a77), while the\nrate makes different sizes comparable.",
+        "properties": {
+          "active_seconds": {
+            "title": "Active Seconds",
+            "type": "integer"
+          },
+          "completion_id": {
+            "format": "uuid",
+            "title": "Completion Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "group_size": {
+            "title": "Group Size",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "piece_count": {
+            "title": "Piece Count",
+            "type": "integer"
+          },
+          "pieces_per_minute": {
+            "title": "Pieces Per Minute",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "completion_id",
+          "title",
+          "piece_count",
+          "active_seconds",
+          "pieces_per_minute",
+          "finished_at",
+          "group_size"
+        ],
+        "title": "SpeedRecordOut",
+        "type": "object"
+      },
+      "SpeedStatsOut": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedHistoryOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedRecordOut"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records",
+          "points",
+          "history"
+        ],
+        "title": "SpeedStatsOut",
+        "type": "object"
+      },
       "StatsSummaryOut": {
         "properties": {
           "by_bucket": {
@@ -1061,6 +1250,19 @@
         "title": "StatsSummaryOut",
         "type": "object"
       },
+      "StoppedTimerOut": {
+        "description": "Result of stopping a timer: the speed-mode completion it produced.",
+        "properties": {
+          "completion": {
+            "$ref": "#/components/schemas/CompletionOut"
+          }
+        },
+        "required": [
+          "completion"
+        ],
+        "title": "StoppedTimerOut",
+        "type": "object"
+      },
       "TagOut": {
         "properties": {
           "id": {
@@ -1078,6 +1280,97 @@
           "name"
         ],
         "title": "TagOut",
+        "type": "object"
+      },
+      "TimerCreate": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "title": "TimerCreate",
+        "type": "object"
+      },
+      "TimerOut": {
+        "description": "Timer state as of \"now\" (server-computed active seconds).",
+        "properties": {
+          "active_seconds": {
+            "title": "Active Seconds",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_title": {
+            "title": "Item Title",
+            "type": "string"
+          },
+          "piece_count": {
+            "title": "Piece Count",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "item_title",
+          "piece_count",
+          "status",
+          "active_seconds",
+          "started_at",
+          "created_at"
+        ],
+        "title": "TimerOut",
+        "type": "object"
+      },
+      "TimerStop": {
+        "properties": {
+          "group_size": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Group Size",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "TimerStop",
         "type": "object"
       },
       "TokenPair": {
@@ -2627,6 +2920,32 @@
         ]
       }
     },
+    "/api/v1/stats/speed": {
+      "get": {
+        "operationId": "speed_stats_api_v1_stats_speed_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeedStatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Speed-solve records, scatter points, and recent history",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/v1/stats/summary": {
       "get": {
         "operationId": "stats_summary_api_v1_stats_summary_get",
@@ -2650,6 +2969,273 @@
         "summary": "Aggregate stats for the current user's completions",
         "tags": [
           "stats"
+        ]
+      }
+    },
+    "/api/v1/timers": {
+      "post": {
+        "operationId": "start_timer_api_v1_timers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Start a speed-solve timer on a collection item (one active per user)",
+        "tags": [
+          "timers"
+        ]
+      }
+    },
+    "/api/v1/timers/active": {
+      "get": {
+        "operationId": "get_active_timer_api_v1_timers_active_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "The current user's active timer (404 when none is running)",
+        "tags": [
+          "timers"
+        ]
+      }
+    },
+    "/api/v1/timers/{timer_id}": {
+      "delete": {
+        "operationId": "discard_timer_api_v1_timers__timer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "timer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Timer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Discard the timer without logging a completion",
+        "tags": [
+          "timers"
+        ]
+      }
+    },
+    "/api/v1/timers/{timer_id}/pause": {
+      "post": {
+        "operationId": "pause_timer_api_v1_timers__timer_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "timer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Timer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Pause the running timer (paused intervals never count)",
+        "tags": [
+          "timers"
+        ]
+      }
+    },
+    "/api/v1/timers/{timer_id}/resume": {
+      "post": {
+        "operationId": "resume_timer_api_v1_timers__timer_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "timer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Timer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resume the paused timer",
+        "tags": [
+          "timers"
+        ]
+      }
+    },
+    "/api/v1/timers/{timer_id}/stop": {
+      "post": {
+        "operationId": "stop_timer_api_v1_timers__timer_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "timer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Timer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoppedTimerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Stop the timer and log its speed-mode completion",
+        "tags": [
+          "timers"
         ]
       }
     },

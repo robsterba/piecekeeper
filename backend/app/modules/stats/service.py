@@ -6,15 +6,24 @@ as pure functions so it is unit-testable without a database.
 """
 
 import uuid
+from datetime import date
+from typing import NamedTuple
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.catalog.models import Puzzle
 from app.modules.collection.models import CollectionItem
-from app.modules.completions.models import Completion
-from app.modules.completions.service import pieces_per_minute
-from app.modules.stats.schemas import BucketOut, StatsSummaryOut
+from app.modules.completions.models import MODE_SPEED, Completion, Photo
+from app.modules.completions.service import photo_out, pieces_per_minute
+from app.modules.stats.schemas import (
+    BucketOut,
+    SpeedHistoryOut,
+    SpeedPointOut,
+    SpeedRecordOut,
+    SpeedStatsOut,
+    StatsSummaryOut,
+)
 from app.modules.workspace import service as workspace_service
 
 # Piece-count buckets used across dashboards (build plan §4: compare times
@@ -122,3 +131,116 @@ async def summary(session: AsyncSession, user_id: uuid.UUID) -> StatsSummaryOut:
             for _, _, label in BUCKETS
         ],
     )
+
+
+# ---- Speed puzzling (plan §7) ------------------------------------------------
+
+SPEED_HISTORY_LIMIT = 50
+
+
+class SpeedRow(NamedTuple):
+    """One speed completion as plain data (pure functions operate on these)."""
+
+    completion_id: uuid.UUID
+    title: str
+    piece_count: int
+    active_seconds: int
+    finished_at: date
+    group_size: int
+    notes: str | None
+
+
+def speed_records(rows: list[SpeedRow]) -> list[SpeedRecordOut]:
+    """Personal best pieces/min per bucket, in BUCKETS order (pure)."""
+    best: dict[str, SpeedRecordOut] = {}
+    for row in rows:
+        rate = pieces_per_minute(row.active_seconds, row.piece_count)
+        label = bucket_label(row.piece_count)
+        record = SpeedRecordOut(
+            label=label,
+            completion_id=row.completion_id,
+            title=row.title,
+            piece_count=row.piece_count,
+            active_seconds=row.active_seconds,
+            pieces_per_minute=rate,
+            finished_at=row.finished_at,
+            group_size=row.group_size,
+        )
+        current = best.get(label)
+        if current is None or record.pieces_per_minute > current.pieces_per_minute:
+            best[label] = record
+    return [best[label] for _, _, label in BUCKETS if label in best]
+
+
+def speed_points(rows: list[SpeedRow]) -> list[SpeedPointOut]:
+    """Scatter points: one per speed completion (pure)."""
+    return [
+        SpeedPointOut(
+            completion_id=row.completion_id,
+            title=row.title,
+            piece_count=row.piece_count,
+            pieces_per_minute=pieces_per_minute(row.active_seconds, row.piece_count),
+            finished_at=row.finished_at,
+        )
+        for row in rows
+    ]
+
+
+async def _first_photos(
+    session: AsyncSession, completion_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, Photo]:
+    """First photo per completion (DISTINCT ON), keyed by completion id."""
+    if not completion_ids:
+        return {}
+    stmt = (
+        select(Photo)
+        .distinct(Photo.completion_id)
+        .where(Photo.completion_id.in_(completion_ids))
+        .order_by(Photo.completion_id, Photo.created_at, Photo.id)
+    )
+    return {photo.completion_id: photo for photo in (await session.execute(stmt)).scalars()}
+
+
+async def speed_summary(session: AsyncSession, user_id: uuid.UUID) -> SpeedStatsOut:
+    """Speed-mode records, scatter points, and recent history (plan §7)."""
+    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    if not workspace_ids:
+        return SpeedStatsOut(records=[], points=[], history=[])
+
+    stmt = (
+        select(
+            Completion.id,
+            Puzzle.title,
+            Puzzle.piece_count,
+            Completion.active_seconds,
+            Completion.finished_at,
+            Completion.group_size,
+            Completion.notes,
+        )
+        .join(CollectionItem, CollectionItem.id == Completion.item_id)
+        .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
+        .where(CollectionItem.workspace_id.in_(workspace_ids), Completion.mode == MODE_SPEED)
+        .order_by(Completion.finished_at.desc(), Completion.created_at.desc())
+    )
+    rows = [SpeedRow(*row) for row in (await session.execute(stmt)).all()]
+
+    history_rows = rows[:SPEED_HISTORY_LIMIT]
+    photos = await _first_photos(session, [row.completion_id for row in history_rows])
+    history = [
+        SpeedHistoryOut(
+            completion_id=row.completion_id,
+            title=row.title,
+            piece_count=row.piece_count,
+            active_seconds=row.active_seconds,
+            pieces_per_minute=pieces_per_minute(row.active_seconds, row.piece_count),
+            finished_at=row.finished_at,
+            group_size=row.group_size,
+            notes=row.notes,
+            thumb_url=photo_out(photos[row.completion_id]).thumb_url
+            if row.completion_id in photos
+            else None,
+        )
+        for row in history_rows
+    ]
+
+    return SpeedStatsOut(records=speed_records(rows), points=speed_points(rows), history=history)
