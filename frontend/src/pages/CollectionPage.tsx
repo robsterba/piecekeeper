@@ -15,6 +15,7 @@ import { SharePanel } from "../components/SharePanel";
 import { flushQueue, getQueuedAdds } from "../offline/queue";
 
 const PAGE_SIZE = 24;
+const VIEW_KEY = "piecekeeper-collection-view";
 
 export function CollectionPage() {
   const [items, setItems] = useState<CollectionItemOut[]>([]);
@@ -24,6 +25,16 @@ export function CollectionPage() {
   const [queuedCount, setQueuedCount] = useState(getQueuedAdds().length);
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+
+  // v0.3.0 views: image-forward grid (default) or compact list; the choice
+  // persists so the collection always opens the way it was left.
+  const [view, setView] = useState<"grid" | "list">(() =>
+    window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
+  );
+
+  useEffect(() => {
+    window.localStorage.setItem(VIEW_KEY, view);
+  }, [view]);
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -152,6 +163,24 @@ export function CollectionPage() {
           onChange={(e) => setTag(e.target.value)}
           aria-label="Filter by tag"
         />
+        <div className="view-toggle" role="group" aria-label="Collection view">
+          <button
+            type="button"
+            className={`btn btn-secondary btn-small${view === "grid" ? " active" : ""}`}
+            aria-pressed={view === "grid"}
+            onClick={() => setView("grid")}
+          >
+            Grid
+          </button>
+          <button
+            type="button"
+            className={`btn btn-secondary btn-small${view === "list" ? " active" : ""}`}
+            aria-pressed={view === "list"}
+            onClick={() => setView("list")}
+          >
+            List
+          </button>
+        </div>
       </div>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -172,9 +201,9 @@ export function CollectionPage() {
         </div>
       ) : null}
 
-      <div className="collection-grid">
+      <div className={`collection-grid view-${view}`}>
         {items.map((item) => (
-          <ItemCard key={item.id} item={item} />
+          <ItemCard key={item.id} item={item} variant={view} />
         ))}
       </div>
 

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { getShared, type SharedPayloadOut } from "../api/sharing";
+import { PuzzleImage } from "../components/PuzzleImage";
 import { StatusBadge } from "../components/StatusBadge";
 
 /** Public read-only share view (plan §12: "share link works logged-out").
@@ -63,26 +64,32 @@ export function SharedViewPage() {
         payload.collection.items.length === 0 ? (
           <p className="empty-state">Nothing to see here yet.</p>
         ) : (
-          <div className="collection-grid">
+          <div className="collection-grid view-grid">
             {payload.collection.items.map((item) => (
-              <div key={item.id} className={`item-card item-card-${item.status}`}>
-                <div className="item-card-head">
-                  <span className="item-card-title">{item.puzzle.title}</span>
-                  <StatusBadge status={item.status} />
-                </div>
-                <div className="item-card-meta">
-                  <span>{item.puzzle.brand}</span>
-                  <span>{item.puzzle.piece_count.toLocaleString()} pieces</span>
-                </div>
-                {item.tags.length > 0 ? (
-                  <div className="item-card-meta muted">{item.tags.join(" · ")}</div>
-                ) : null}
-                {item.completions_count > 0 ? (
-                  <div className="item-card-meta muted">
-                    Solved {item.completions_count} time
-                    {item.completions_count === 1 ? "" : "s"}
+              <div
+                key={item.id}
+                className={`item-card item-card-grid item-card-${item.status}`}
+              >
+                <PuzzleImage puzzle={item.puzzle} />
+                <div className="item-card-body">
+                  <div className="item-card-head">
+                    <span className="item-card-title">{item.puzzle.title}</span>
+                    <StatusBadge status={item.status} />
                   </div>
-                ) : null}
+                  <div className="item-card-meta">
+                    <span>{item.puzzle.brand}</span>
+                    <span>{item.puzzle.piece_count.toLocaleString()} pieces</span>
+                  </div>
+                  {item.tags.length > 0 ? (
+                    <div className="item-card-meta muted">{item.tags.join(" · ")}</div>
+                  ) : null}
+                  {item.completions_count > 0 ? (
+                    <div className="item-card-meta muted">
+                      Solved {item.completions_count} time
+                      {item.completions_count === 1 ? "" : "s"}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>

@@ -1,13 +1,22 @@
 import { Link } from "react-router-dom";
 
 import type { CollectionItemOut } from "../api/collection";
+import { PuzzleImage } from "./PuzzleImage";
 import { StatusBadge } from "./StatusBadge";
 
-/** Collection card (style spec §9.1): 4px status-colored left stripe. */
-export function ItemCard({ item }: { item: CollectionItemOut }) {
+/** Collection card (style spec §9.1): 4px status-colored left stripe.
+ * v0.3.0 adds two views — "grid" leads with the box image (default on the
+ * collection page), "list" is the compact text-first card. */
+export function ItemCard({
+  item,
+  variant = "list",
+}: {
+  item: CollectionItemOut;
+  variant?: "list" | "grid";
+}) {
   const { puzzle } = item;
-  return (
-    <Link to={`/items/${item.id}`} className={`item-card item-card-${item.status}`}>
+  const body = (
+    <>
       <div className="item-card-head">
         <span className="item-card-title">{puzzle.title}</span>
         <StatusBadge status={item.status} />
@@ -22,6 +31,21 @@ export function ItemCard({ item }: { item: CollectionItemOut }) {
           Solved {item.completions_count} time{item.completions_count === 1 ? "" : "s"}
         </div>
       ) : null}
+    </>
+  );
+  return (
+    <Link
+      to={`/items/${item.id}`}
+      className={`item-card item-card-${item.status} ${variant === "grid" ? "item-card-grid" : ""}`}
+    >
+      {variant === "grid" ? (
+        <>
+          <PuzzleImage puzzle={puzzle} />
+          <div className="item-card-body">{body}</div>
+        </>
+      ) : (
+        body
+      )}
     </Link>
   );
 }
