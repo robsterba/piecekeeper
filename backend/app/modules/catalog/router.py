@@ -1,6 +1,16 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +31,10 @@ from app.modules.catalog.schemas import (
 )
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
+
+# Public (no auth) media route: share pages render box images logged-out,
+# so they cannot require bearer or expiring-signature access.
+media_router = APIRouter(tags=["catalog"])
 
 
 @router.get(
@@ -246,3 +260,60 @@ async def merge_puzzle(
     except LookupError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return PuzzleOut.model_validate(target)
+
+
+@router.post(
+    "/puzzles/{puzzle_id}/image",
+    response_model=PuzzleOut,
+    summary="Upload a catalog entry's box image (EXIF stripped; re-upload replaces)",
+)
+async def upload_puzzle_image(
+    puzzle_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="Image upload (jpeg/png/webp/heic)")],
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PuzzleOut:
+    """v0.4.0 box images. Same trust model as corrections (v0.2.0): a
+    superuser may set any entry's image — verified included, provenance
+    untouched — and the contributing workspace may set their own unverified
+    entry's image. An image never verifies an entry (not identity data)."""
+    puzzle = await service.get_puzzle(session, puzzle_id)
+    if puzzle is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
+    try:
+        puzzle = await service.set_puzzle_image(
+            session,
+            puzzle,
+            user.id,
+            await file.read(),
+            as_superuser=user.is_superuser,
+        )
+    except service.CatalogStateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except service.ContributionRightsError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except service.ImageTooLarge:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image too large"
+        ) from None
+    except service.ImageInvalid:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Upload is not a decodable image"
+        ) from None
+    return PuzzleOut.model_validate(puzzle)
+
+
+@media_router.get(
+    "/media/catalog/{puzzle_id}",
+    response_class=Response,
+    summary="Serve a catalog entry's box image (public: share pages render it logged-out)",
+)
+async def serve_puzzle_image(puzzle_id: uuid.UUID) -> Response:
+    data = await service.read_puzzle_image(puzzle_id)
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Image not found")
+    return Response(
+        content=data,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )

@@ -1,5 +1,5 @@
 import type { components } from "./schema";
-import { apiFetch, apiJson, jsonInit } from "./client";
+import { ApiError, apiFetch, apiJson, jsonInit } from "./client";
 
 export type PuzzleOut = components["schemas"]["PuzzleOut"];
 export type CollectionItemOut = components["schemas"]["CollectionItemOut"];
@@ -10,6 +10,7 @@ export type TagOut = components["schemas"]["TagOut"];
 export type CompletionCreate = components["schemas"]["CompletionCreate"];
 export type CompletionOut = components["schemas"]["CompletionOut"];
 export type StatsSummaryOut = components["schemas"]["StatsSummaryOut"];
+export type ImportReportOut = components["schemas"]["ImportReportOut"];
 export type CompletionMode = components["schemas"]["CompletionCreate"]["mode"];
 
 export const ITEM_STATUSES = [
@@ -114,4 +115,27 @@ export function formatDuration(totalSeconds: number): string {
   if (hours === 0) return `${minutes}m`;
   if (minutes === 0) return `${hours}h`;
   return `${hours}h ${minutes}m`;
+}
+
+/** Import a CSV into the personal workspace (v0.4.0). Row errors come back
+ * in the report instead of failing the request; file-level problems (bad
+ * encoding, missing columns) reject with an ApiError. */
+export async function importCollectionCsv(file: File): Promise<ImportReportOut> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiFetch("/api/v1/collection/import/csv", {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) {
+    let detail = "Could not import the file";
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* keep default */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as ImportReportOut;
 }

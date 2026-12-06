@@ -653,3 +653,7 @@ main {
 .recommendation-title { font-weight: 600; text-decoration: none; }
 .recommendation-title:hover { text-decoration: underline; }
 .recommendation-reason { margin: 6px 0 0; font-size: 0.9rem; color: var(--text-secondary); }
+
+/* Catalog image edit (v0.4.0): small preview beside the upload button. */
+.image-edit-preview { width: 120px; }
+.image-edit-preview .item-card-image { border-radius: 8px; }

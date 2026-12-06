@@ -444,3 +444,92 @@ async def merge_puzzle(
     await session.commit()
     await session.refresh(target)
     return target
+
+
+# ---- Box images (v0.4.0) ----
+
+CATALOG_MEDIA_BASE = "/api/v1/media/catalog"
+_MAX_IMAGE_EDGE = 2048
+
+
+class ImageTooLarge(Exception):
+    """Upload exceeds MEDIA_MAX_UPLOAD_BYTES (client-side resize prevents it)."""
+
+
+class ImageInvalid(Exception):
+    """The upload is not a decodable image."""
+
+
+def catalog_image_key(puzzle_id: uuid.UUID) -> str:
+    """Stable storage key: re-uploads overwrite instead of accumulating."""
+    return f"catalog/{puzzle_id}/box.jpg"
+
+
+def catalog_media_url(puzzle_id: uuid.UUID) -> str:
+    """Relative URL stored in image_url: same-origin behind any proxy."""
+    return f"{CATALOG_MEDIA_BASE}/{puzzle_id}"
+
+
+async def set_puzzle_image(
+    session: AsyncSession,
+    puzzle: Puzzle,
+    user_id: uuid.UUID,
+    data: bytes,
+    *,
+    as_superuser: bool = False,
+) -> Puzzle:
+    """Attach an uploaded box image to a catalog entry.
+
+    Trust model mirrors correct_puzzle (v0.2.0): a superuser may set any
+    entry's image — verified included, provenance untouched — and the
+    contributing workspace may set their own unverified entry's image.
+    Anyone else is refused: an image is not identity data, so uploading one
+    never verifies an entry.
+
+    Normalization matches the completion-photo ingest: EXIF stripped
+    (orientation baked in first), RGB JPEG, capped at 2048px long edge.
+    """
+    from io import BytesIO
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    from app.core.config import get_settings
+    from app.core.storage import get_storage
+
+    if puzzle.verified and not as_superuser:
+        raise CatalogStateError("Puzzle is already verified; flag it for moderation instead")
+    if not as_superuser and not await _is_contributor(session, puzzle, user_id):
+        raise ContributionRightsError(
+            "Only the contributing workspace or a superuser can change this entry's image"
+        )
+
+    if len(data) > get_settings().media_max_upload_bytes:
+        raise ImageTooLarge()
+    try:
+        image: Image.Image = Image.open(BytesIO(data))
+        image.load()
+    except (UnidentifiedImageError, OSError):
+        raise ImageInvalid() from None
+    image = ImageOps.exif_transpose(image)
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    image.thumbnail((_MAX_IMAGE_EDGE, _MAX_IMAGE_EDGE))  # aspect-preserving, never upscales
+    buffer = BytesIO()
+    image.save(buffer, format="JPEG", quality=90)
+
+    await get_storage().put(catalog_image_key(puzzle.id), buffer.getvalue(), "image/jpeg")
+    puzzle.image_url = catalog_media_url(puzzle.id)
+    session.add(puzzle)
+    await session.commit()
+    await session.refresh(puzzle)
+    return puzzle
+
+
+async def read_puzzle_image(puzzle_id: uuid.UUID) -> bytes | None:
+    """Bytes of a stored box image, if one exists (public media route)."""
+    from app.core.storage import StorageNotFound, get_storage
+
+    try:
+        return await get_storage().get(catalog_image_key(puzzle_id))
+    except StorageNotFound:
+        return None

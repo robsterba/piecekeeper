@@ -10,6 +10,7 @@ import {
 } from "../api/collection";
 import { ApiError } from "../api/client";
 import { ActiveTimerCard } from "../components/ActiveTimerCard";
+import { ImportPanel } from "../components/ImportPanel";
 import { ItemCard } from "../components/ItemCard";
 import { SharePanel } from "../components/SharePanel";
 import { flushQueue, getQueuedAdds } from "../offline/queue";
@@ -25,6 +26,7 @@ export function CollectionPage() {
   const [queuedCount, setQueuedCount] = useState(getQueuedAdds().length);
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // v0.3.0 views: image-forward grid (default) or compact list; the choice
   // persists so the collection always opens the way it was left.
@@ -109,6 +111,14 @@ export function CollectionPage() {
           >
             Share
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-expanded={importing}
+            onClick={() => setImporting((open) => !open)}
+          >
+            Import CSV
+          </button>
           <button type="button" className="btn btn-secondary" onClick={() => void downloadExport("csv")}>
             Export CSV
           </button>
@@ -119,6 +129,7 @@ export function CollectionPage() {
       </div>
 
       {sharing ? <SharePanel kind="collection" /> : null}
+      {importing ? <ImportPanel onImported={() => void load()} /> : null}
 
       {queuedCount > 0 ? (
         <p className="banner banner-info" data-testid="queued-banner">

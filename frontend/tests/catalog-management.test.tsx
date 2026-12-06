@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -22,6 +22,7 @@ vi.mock("../src/api/catalog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/api/catalog")>()),
   correctPuzzle: vi.fn(),
   searchPuzzles: vi.fn(),
+  uploadPuzzleImage: vi.fn(),
   listFlags: vi.fn(),
   listDuplicates: vi.fn(),
   mergePuzzle: vi.fn(),
@@ -34,7 +35,13 @@ vi.mock("../src/api/photos", async (importOriginal) => ({
 }));
 
 import { getItem, listCompletions } from "../src/api/collection";
-import { correctPuzzle, listDuplicates, listFlags, searchPuzzles } from "../src/api/catalog";
+import {
+  correctPuzzle,
+  listDuplicates,
+  listFlags,
+  searchPuzzles,
+  uploadPuzzleImage,
+} from "../src/api/catalog";
 import { listPhotos } from "../src/api/photos";
 
 function makePuzzle(overrides: Partial<PuzzleOut> = {}): PuzzleOut {
@@ -121,6 +128,7 @@ beforeEach(() => {
   vi.mocked(listCompletions).mockReset().mockResolvedValue([]);
   vi.mocked(correctPuzzle).mockReset();
   vi.mocked(searchPuzzles).mockReset().mockResolvedValue([]);
+  vi.mocked(uploadPuzzleImage).mockReset();
   vi.mocked(listFlags).mockReset().mockResolvedValue([]);
   vi.mocked(listDuplicates).mockReset().mockResolvedValue([]);
   vi.mocked(listPhotos).mockReset().mockResolvedValue([]);
@@ -172,6 +180,56 @@ describe("PuzzleEditForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Verified entries are locked",
     );
+  });
+
+  it("uploads a picked image and tracks the persisted URL", async () => {
+    const file = new File(["image-bytes"], "box.png", { type: "image/png" });
+    const uploaded = makePuzzle({
+      id: "puzzle-1",
+      image_url: "/api/v1/media/catalog/puzzle-1",
+    });
+    vi.mocked(uploadPuzzleImage).mockResolvedValue(uploaded);
+    render(
+      <ThemeProvider>
+        <PuzzleEditForm puzzle={makePuzzle()} onSaved={() => undefined} />
+      </ThemeProvider>,
+    );
+
+    const input = document.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+
+    await waitFor(() =>
+      expect(uploadPuzzleImage).toHaveBeenCalledWith("puzzle-1", file),
+    );
+    expect(screen.getByLabelText(/Image URL/)).toHaveValue(
+      "/api/v1/media/catalog/puzzle-1",
+    );
+    // The preview reflects the uploaded image.
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "src",
+      "/api/v1/media/catalog/puzzle-1",
+    );
+  });
+
+  it("shows upload failures without losing the form", async () => {
+    const file = new File(["junk"], "box.txt", { type: "text/plain" });
+    vi.mocked(uploadPuzzleImage).mockRejectedValue(
+      new ApiError(409, "Puzzle is already verified; flag it for moderation instead"),
+    );
+    render(
+      <ThemeProvider>
+        <PuzzleEditForm puzzle={makePuzzle()} onSaved={() => undefined} />
+      </ThemeProvider>,
+    );
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Puzzle is already verified",
+    );
+    expect(screen.getByLabelText(/Brand/)).toHaveValue("Ravensburger");
   });
 });
 

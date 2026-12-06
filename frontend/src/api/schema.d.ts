@@ -220,6 +220,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/puzzles/{puzzle_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a catalog entry's box image (EXIF stripped; re-upload replaces)
+         * @description v0.4.0 box images. Same trust model as corrections (v0.2.0): a
+         *     superuser may set any entry's image — verified included, provenance
+         *     untouched — and the contributing workspace may set their own unverified
+         *     entry's image. An image never verifies an entry (not identity data).
+         */
+        post: operations["upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/puzzles/{puzzle_id}/merge": {
         parameters: {
             query?: never;
@@ -248,6 +271,29 @@ export interface paths {
         get: operations["export_collection_api_v1_collection_export_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collection/import/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import items from a CSV into your personal workspace
+         * @description v0.4.0 import. Headers are case-insensitive; required columns are
+         *     brand, title, piece_count; every export column is accepted (unknown
+         *     columns ignored). Barcode rows reuse existing catalog entries (the add
+         *     pipeline's find-or-create). Row errors are reported, never fatal.
+         */
+        post: operations["import_collection_csv_api_v1_collection_import_csv_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -391,6 +437,23 @@ export interface paths {
         post?: never;
         /** Revoke (delete) an invite (owner or superuser) */
         delete: operations["revoke_invite_api_v1_invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/catalog/{puzzle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve a catalog entry's box image (public: share pages render it logged-out) */
+        get: operations["serve_puzzle_image_api_v1_media_catalog__puzzle_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -697,8 +760,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_import_collection_csv_api_v1_collection_import_csv_post */
+        Body_import_collection_csv_api_v1_collection_import_csv_post: {
+            /**
+             * File
+             * Format: binary
+             * @description CSV (header row required; accepts the CSV export format)
+             */
+            file: string;
+        };
         /** Body_upload_photo_api_v1_completions__completion_id__photos_post */
         Body_upload_photo_api_v1_completions__completion_id__photos_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Image upload (jpeg/png/webp/heic)
+             */
+            file: string;
+        };
+        /** Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post */
+        Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post: {
             /**
              * File
              * Format: binary
@@ -900,6 +981,28 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ImportReportOut
+         * @description Batch import result: failures are listed, never fatal.
+         */
+        ImportReportOut: {
+            /** Errors */
+            errors: components["schemas"]["ImportRowErrorOut"][];
+            /** Failed */
+            failed: number;
+            /** Imported */
+            imported: number;
+        };
+        /**
+         * ImportRowErrorOut
+         * @description One rejected CSV row (row numbers are 1-based data rows).
+         */
+        ImportRowErrorOut: {
+            /** Reason */
+            reason: string;
+            /** Row */
+            row: number;
         };
         /** InviteCreate */
         InviteCreate: {
@@ -2037,6 +2140,41 @@ export interface operations {
             };
         };
     };
+    upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     merge_puzzle_api_v1_catalog_puzzles__puzzle_id__merge_post: {
         parameters: {
             query?: never;
@@ -2089,6 +2227,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_collection_csv_api_v1_collection_import_csv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_collection_csv_api_v1_collection_import_csv_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReportOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2524,6 +2695,35 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    serve_puzzle_image_api_v1_media_catalog__puzzle_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

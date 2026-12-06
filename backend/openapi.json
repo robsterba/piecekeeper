@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "Body_import_collection_csv_api_v1_collection_import_csv_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "CSV (header row required; accepts the CSV export format)",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_collection_csv_api_v1_collection_import_csv_post",
+        "type": "object"
+      },
       "Body_upload_photo_api_v1_completions__completion_id__photos_post": {
         "properties": {
           "file": {
@@ -15,6 +31,22 @@
           "file"
         ],
         "title": "Body_upload_photo_api_v1_completions__completion_id__photos_post",
+        "type": "object"
+      },
+      "Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Image upload (jpeg/png/webp/heic)",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post",
         "type": "object"
       },
       "BucketOut": {
@@ -450,6 +482,52 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImportReportOut": {
+        "description": "Batch import result: failures are listed, never fatal.",
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowErrorOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported",
+          "failed",
+          "errors"
+        ],
+        "title": "ImportReportOut",
+        "type": "object"
+      },
+      "ImportRowErrorOut": {
+        "description": "One rejected CSV row (row numbers are 1-based data rows).",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "ImportRowErrorOut",
         "type": "object"
       },
       "InviteCreate": {
@@ -2191,7 +2269,7 @@
   },
   "info": {
     "title": "PieceKeeper API",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2824,6 +2902,65 @@
         ]
       }
     },
+    "/api/v1/catalog/puzzles/{puzzle_id}/image": {
+      "post": {
+        "description": "v0.4.0 box images. Same trust model as corrections (v0.2.0): a\nsuperuser may set any entry's image \u2014 verified included, provenance\nuntouched \u2014 and the contributing workspace may set their own unverified\nentry's image. An image never verifies an entry (not identity data).",
+        "operationId": "upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_puzzle_image_api_v1_catalog_puzzles__puzzle_id__image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuzzleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upload a catalog entry's box image (EXIF stripped; re-upload replaces)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/puzzles/{puzzle_id}/merge": {
       "post": {
         "operationId": "merge_puzzle_api_v1_catalog_puzzles__puzzle_id__merge_post",
@@ -2922,6 +3059,53 @@
           }
         ],
         "summary": "Export the collection as CSV or JSON",
+        "tags": [
+          "collection"
+        ]
+      }
+    },
+    "/api/v1/collection/import/csv": {
+      "post": {
+        "description": "v0.4.0 import. Headers are case-insensitive; required columns are\nbrand, title, piece_count; every export column is accepted (unknown\ncolumns ignored). Barcode rows reuse existing catalog entries (the add\npipeline's find-or-create). Row errors are reported, never fatal.",
+        "operationId": "import_collection_csv_api_v1_collection_import_csv_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_collection_csv_api_v1_collection_import_csv_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Import items from a CSV into your personal workspace",
         "tags": [
           "collection"
         ]
@@ -3699,6 +3883,42 @@
         "summary": "Revoke (delete) an invite (owner or superuser)",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/api/v1/media/catalog/{puzzle_id}": {
+      "get": {
+        "operationId": "serve_puzzle_image_api_v1_media_catalog__puzzle_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve a catalog entry's box image (public: share pages render it logged-out)",
+        "tags": [
+          "catalog"
         ]
       }
     },

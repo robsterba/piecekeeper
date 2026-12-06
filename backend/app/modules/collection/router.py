@@ -2,9 +2,17 @@ import csv
 import io
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +25,8 @@ from app.modules.collection.models import CollectionItem
 from app.modules.collection.schemas import (
     CollectionItemOut,
     CollectionListOut,
+    ImportReportOut,
+    ImportRowErrorOut,
     ItemCreate,
     ItemUpdate,
     TagOut,
@@ -35,6 +45,7 @@ EXPORT_FIELDS = [
     "artist",
     "dimensions",
     "barcode",
+    "image_url",
     "status",
     "storage_location",
     "missing_pieces",
@@ -257,3 +268,33 @@ async def _item_out(session: AsyncSession, item: CollectionItem, puzzle) -> Coll
     tags = await service.tag_names_map(session, [item.id])
     counts = await completions_service.count_by_item(session, [item.id])
     return _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))
+
+
+@router.post(
+    "/import/csv",
+    response_model=ImportReportOut,
+    summary="Import items from a CSV into your personal workspace",
+)
+async def import_collection_csv(
+    file: Annotated[
+        UploadFile, File(description="CSV (header row required; accepts the CSV export format)")
+    ],
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ImportReportOut:
+    """v0.4.0 import. Headers are case-insensitive; required columns are
+    brand, title, piece_count; every export column is accepted (unknown
+    columns ignored). Barcode rows reuse existing catalog entries (the add
+    pipeline's find-or-create). Row errors are reported, never fatal."""
+    data = await file.read()
+    if len(data) > service.IMPORT_MAX_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="File too large")
+    try:
+        report = await service.import_csv(session, user.id, data)
+    except service.ImportInvalid as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    return ImportReportOut(
+        imported=report.imported,
+        failed=report.failed,
+        errors=[ImportRowErrorOut(row=e.row, reason=e.reason) for e in report.errors],
+    )

@@ -40,14 +40,14 @@ describe("app shell (spec §7)", () => {
       "fetch",
       vi.fn((input: RequestInfo | URL) =>
         input.toString() === "/api/version"
-          ? new Response(JSON.stringify({ version: "0.3.0" }), { status: 200 })
+          ? new Response(JSON.stringify({ version: "0.4.0" }), { status: 200 })
           : new Response("{}", { status: 404 }),
       ),
     );
 
     renderApp("/login");
 
-    const badge = await screen.findByText("v0.3.0");
+    const badge = await screen.findByText("v0.4.0");
     const headerLeft = badge.closest(".header-left");
     expect(headerLeft).not.toBeNull();
     expect(headerLeft?.querySelector(".app-title")).not.toBeNull();

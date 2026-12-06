@@ -67,6 +67,7 @@ def create_app() -> FastAPI:
     # (avoids auth.deps -> auth.manager -> workspace.service import cycles).
     from app.modules.auth.deps import fastapi_users
     from app.modules.auth.router import router as auth_router
+    from app.modules.catalog.router import media_router as catalog_media_router
     from app.modules.catalog.router import router as catalog_router
     from app.modules.collection.router import router as collection_router
     from app.modules.completions.router import router as completions_router
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(workspace_router, prefix="/api/v1")
     app.include_router(catalog_router, prefix="/api/v1")
+    app.include_router(catalog_media_router, prefix="/api/v1")
     app.include_router(collection_router, prefix="/api/v1")
     app.include_router(completions_router, prefix="/api/v1")
     app.include_router(stats_router, prefix="/api/v1")

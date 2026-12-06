@@ -6,6 +6,7 @@ path that returns items across that boundary.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -365,6 +366,7 @@ async def export_rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
             "artist": puzzle.artist,
             "dimensions": puzzle.dimensions,
             "barcode": puzzle.barcode,
+            "image_url": puzzle.image_url,
             "status": item.status,
             "storage_location": item.storage_location,
             "missing_pieces": item.missing_pieces,
@@ -378,3 +380,161 @@ async def export_rows(session: AsyncSession, user_id: uuid.UUID) -> list[dict]:
         }
         for item, puzzle in pairs
     ]
+
+
+# ---- CSV import (v0.4.0) ----
+
+IMPORT_MAX_ROWS = 5_000
+IMPORT_MAX_BYTES = 5 * 1024 * 1024
+IMPORT_REQUIRED_FIELDS = ("brand", "title", "piece_count")
+
+
+class ImportInvalid(Exception):
+    """The file itself cannot be processed (encoding, header, or size)."""
+
+
+@dataclass
+class ImportRowError:
+    row: int
+    reason: str
+
+
+@dataclass
+class ImportReport:
+    imported: int
+    failed: int
+    errors: list[ImportRowError]
+
+
+def _import_headers(fieldnames: Sequence[str]) -> dict[str, str]:
+    """Lowercased header -> original column name (headers match any case)."""
+    return {name.strip().lower(): name for name in fieldnames}
+
+
+def _cell(row: dict[str, str], headers: dict[str, str], name: str) -> str | None:
+    raw = row.get(headers.get(name, name), "")
+    value = str(raw or "").strip()
+    return value or None
+
+
+def _parse_import_row(
+    number: int, row: dict[str, str], headers: dict[str, str]
+) -> tuple[dict[str, object] | None, str | None]:
+    """One CSV row -> add_item kwargs, or the reason it cannot be imported."""
+    from app.modules.collection.models import ITEM_STATUSES
+
+    brand = _cell(row, headers, "brand")
+    title = _cell(row, headers, "title")
+    if not brand or not title:
+        return None, "brand and title are required"
+
+    piece_raw = _cell(row, headers, "piece_count")
+    try:
+        piece_count = int(str(piece_raw))
+        if piece_count <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        return None, f"piece_count must be a positive number (got {piece_raw!r})"
+
+    status = _cell(row, headers, "status") or "unopened"
+    if status not in ITEM_STATUSES:
+        return None, f"status must be one of {', '.join(ITEM_STATUSES)} (got {status!r})"
+
+    borrower = _cell(row, headers, "borrower")
+    if status == STATUS_LENT_OUT and not borrower:
+        return None, "borrower is required when status is lent_out"
+
+    missing_raw = _cell(row, headers, "missing_pieces")
+    try:
+        missing_pieces = int(str(missing_raw or "0"))
+        if missing_pieces < 0:
+            raise ValueError
+    except ValueError:
+        return None, f"missing_pieces must be zero or more (got {missing_raw!r})"
+
+    rating_raw = _cell(row, headers, "difficulty_rating")
+    if rating_raw is None:
+        difficulty_rating = None
+    else:
+        try:
+            difficulty_rating = int(rating_raw)
+            if not 1 <= difficulty_rating <= 5:
+                raise ValueError
+        except ValueError:
+            return None, f"difficulty_rating must be 1-5 (got {rating_raw!r})"
+
+    lent_raw = _cell(row, headers, "lent_out_at")
+    lent_out_at = None
+    if lent_raw is not None:
+        try:
+            lent_out_at = date.fromisoformat(lent_raw)
+        except ValueError:
+            return None, f"lent_out_at must be an ISO date (got {lent_raw!r})"
+
+    tags_raw = _cell(row, headers, "tags")
+    tags = [tag.strip() for tag in (tags_raw or "").split(";") if tag.strip()]
+
+    return {
+        "puzzle_fields": PuzzleCreate(
+            brand=brand,
+            title=title,
+            piece_count=piece_count,
+            barcode=_cell(row, headers, "barcode"),
+            artist=_cell(row, headers, "artist"),
+            dimensions=_cell(row, headers, "dimensions"),
+            image_url=_cell(row, headers, "image_url"),
+        ),
+        "status": status,
+        "storage_location": _cell(row, headers, "storage_location"),
+        "missing_pieces": missing_pieces,
+        "difficulty_rating": difficulty_rating,
+        "borrower": borrower,
+        "lent_out_at": lent_out_at,
+        "notes": _cell(row, headers, "notes"),
+        "tags": tags,
+    }, None
+
+
+async def import_csv(session: AsyncSession, user_id: uuid.UUID, data: bytes) -> ImportReport:
+    """Import a CSV into the user's personal workspace, row by row.
+
+    Accepts whatever export produces (unknown columns ignored, headers
+    case-insensitive). Catalog rows find-or-create via the add pipeline, so
+    barcode matches reuse the existing community entry. Row-level failures
+    are collected in the report — one bad row never aborts the batch.
+    """
+    import csv
+    import io
+
+    try:
+        text = data.decode("utf-8-sig")  # Excel exports a BOM
+    except UnicodeDecodeError:
+        raise ImportInvalid(
+            "The file must be UTF-8 text (a CSV export or spreadsheet save-as)"
+        ) from None
+
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise ImportInvalid("The file has no header row")
+    headers = _import_headers(reader.fieldnames)
+    missing = [f for f in IMPORT_REQUIRED_FIELDS if f not in headers]
+    if missing:
+        raise ImportInvalid(f"Missing required column(s): {', '.join(missing)}")
+
+    errors: list[ImportRowError] = []
+    imported = 0
+    for number, row in enumerate(reader, start=1):
+        if number > IMPORT_MAX_ROWS:
+            raise ImportInvalid(f"The file has more than {IMPORT_MAX_ROWS} rows")
+        kwargs, reason = _parse_import_row(number, row, headers)
+        if reason is not None or kwargs is None:
+            errors.append(ImportRowError(number, reason or "Could not read the row"))
+            continue
+        try:
+            await add_item(session, user_id, workspace_id=None, puzzle_id=None, **kwargs)  # type: ignore[arg-type]
+        except Exception as exc:  # noqa: BLE001 — one bad row never aborts the batch
+            await session.rollback()
+            errors.append(ImportRowError(number, f"Could not import: {exc}"))
+            continue
+        imported += 1
+    return ImportReport(imported=imported, failed=len(errors), errors=errors)

@@ -79,3 +79,18 @@ class TagOut(BaseModel):
 
     id: uuid.UUID
     name: str
+
+
+class ImportRowErrorOut(BaseModel):
+    """One rejected CSV row (row numbers are 1-based data rows)."""
+
+    row: int
+    reason: str
+
+
+class ImportReportOut(BaseModel):
+    """Batch import result: failures are listed, never fatal."""
+
+    imported: int
+    failed: int
+    errors: list[ImportRowErrorOut]

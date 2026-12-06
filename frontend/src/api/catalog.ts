@@ -1,5 +1,6 @@
 import type { components } from "./schema";
-import { apiJson, jsonInit } from "./client";
+import { ApiError, apiFetch, apiJson, jsonInit } from "./client";
+import { resizeImageFile } from "./photos";
 
 export type LookupOut = components["schemas"]["LookupOut"];
 export type PuzzleOut = components["schemas"]["PuzzleOut"];
@@ -67,4 +68,28 @@ export async function mergePuzzle(duplicateId: string, into: string): Promise<Pu
     `/api/v1/catalog/puzzles/${duplicateId}/merge`,
     jsonInit("POST", { into }),
   );
+}
+
+/** Upload a box image for a catalog entry (v0.4.0): client-side resize caps
+ * the upload like the completion-photo pipeline; the server strips EXIF and
+ * re-encodes. Returns the updated entry (image_url already persisted). */
+export async function uploadPuzzleImage(puzzleId: string, file: File): Promise<PuzzleOut> {
+  const prepared = await resizeImageFile(file);
+  const form = new FormData();
+  form.append("file", prepared);
+  const response = await apiFetch(`/api/v1/catalog/puzzles/${puzzleId}/image`, {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) {
+    let detail = "Could not upload the image";
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* keep default */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return (await response.json()) as PuzzleOut;
 }
