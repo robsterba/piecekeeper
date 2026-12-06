@@ -13,7 +13,10 @@ from app.modules.workspace import models as workspace_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers defaults to True, which silently disables
+    # every logger that already exists (e.g. the app's, when the api
+    # entrypoint migrates before serving, or module loggers during tests).
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 

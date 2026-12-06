@@ -1,18 +1,23 @@
 """Object storage abstraction (build plan §8).
 
 The app talks to ``StorageBackend`` only; concrete backends are selected by
-``STORAGE_BACKEND`` config (12-factor, same app code for self-host and cloud).
-Phase 2 ships the local volume backend used by the API-served media route;
-minio/s3 implementations land with the Phase 5 cloud hardening (§11).
+``STORAGE_BACKEND`` config (12-factor, same app code for self-host and cloud):
+``local`` (API-served volume), ``minio`` (S3-compatible, self-host parity),
+and ``s3`` (cloud) share the S3Storage implementation — the protocol is
+identical, only the endpoint differs.
 
 Media is private (per-workspace photos), so nothing here serves files by
 itself: keys are opaque strings like ``photos/<uuid>.jpg`` and the API
 authorizes each access (completions router) before calling ``get``.
 """
 
+import asyncio
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import NoReturn
+from typing import Any
+
+import boto3
+from botocore.exceptions import ClientError
 
 from app.core.config import get_settings
 
@@ -76,27 +81,64 @@ class LocalStorage(StorageBackend):
             raise StorageError(f"Invalid storage key: {key!r}") from exc
 
 
-class UnconfiguredBackend(StorageBackend):
-    """Placeholder for minio/s3: interface exists (§8), execution is Phase 5 (§11)."""
+class S3Storage(StorageBackend):
+    """S3-compatible backend: MinIO for self-host parity, real S3 in the cloud.
 
-    def __init__(self, name: str) -> None:
-        self.name = name
+    boto3 is blocking, so every call runs in a worker thread — the async
+    StorageBackend contract holds for all backends.
+    """
 
-    def _raise(self) -> NoReturn:
-        raise NotImplementedError(
-            f"STORAGE_BACKEND={self.name} is designed but not implemented yet; "
-            "it lands with Phase 5 cloud hardening (build plan §11). "
-            "Use STORAGE_BACKEND=local for self-hosted deployments."
-        )
+    def __init__(
+        self,
+        bucket: str,
+        *,
+        endpoint: str = "",
+        access_key: str = "",
+        secret_key: str = "",
+        region: str = "us-east-1",
+    ) -> None:
+        if not bucket:
+            raise StorageError("S3 storage requires STORAGE_S3_BUCKET to be set")
+        self.bucket = bucket
+        kwargs: dict[str, Any] = {"region_name": region}
+        if endpoint:
+            kwargs["endpoint_url"] = endpoint
+        if access_key and secret_key:
+            kwargs["aws_access_key_id"] = access_key
+            kwargs["aws_secret_access_key"] = secret_key
+        # Client construction does no network I/O; calls do.
+        self._client = boto3.client("s3", **kwargs)
+
+    def _put(self, key: str, data: bytes, content_type: str) -> None:
+        try:
+            self._client.put_object(
+                Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
+            )
+        except ClientError as exc:
+            raise StorageError(f"S3 put failed for {key!r}: {exc}") from exc
+
+    def _get(self, key: str) -> bytes:
+        try:
+            return self._client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+                raise StorageNotFound(key) from exc
+            raise StorageError(f"S3 get failed for {key!r}: {exc}") from exc
+
+    def _delete(self, key: str) -> None:
+        try:
+            self._client.delete_object(Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            raise StorageError(f"S3 delete failed for {key!r}: {exc}") from exc
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
-        self._raise()
+        await asyncio.to_thread(self._put, key, data, content_type)
 
     async def get(self, key: str) -> bytes:
-        self._raise()
+        return await asyncio.to_thread(self._get, key)
 
     async def delete(self, key: str) -> None:
-        self._raise()
+        await asyncio.to_thread(self._delete, key)
 
 
 def get_storage() -> StorageBackend:
@@ -104,4 +146,14 @@ def get_storage() -> StorageBackend:
     settings = get_settings()
     if settings.storage_backend == "local":
         return LocalStorage(settings.storage_local_dir)
-    return UnconfiguredBackend(settings.storage_backend)
+    if settings.storage_backend == "minio" and not settings.storage_s3_endpoint:
+        raise StorageError(
+            "STORAGE_BACKEND=minio requires STORAGE_S3_ENDPOINT (e.g. http://minio:9000)"
+        )
+    return S3Storage(
+        settings.storage_s3_bucket,
+        endpoint=settings.storage_s3_endpoint,
+        access_key=settings.storage_s3_access_key,
+        secret_key=settings.storage_s3_secret_key,
+        region=settings.storage_s3_region,
+    )

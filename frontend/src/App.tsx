@@ -8,6 +8,7 @@ import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoginPage } from "./pages/LoginPage";
 import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { RecommendationsPage } from "./pages/RecommendationsPage";
 import { ScanPage } from "./pages/ScanPage";
 import { SharedViewPage } from "./pages/SharedViewPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -78,6 +79,14 @@ export default function App() {
           element={
             <Protected>
               <StatsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/ideas"
+          element={
+            <Protected>
+              <RecommendationsPage />
             </Protected>
           }
         />

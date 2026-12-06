@@ -1,4 +1,4 @@
-.PHONY: openapi backend-lint backend-typecheck backend-test frontend-install frontend-test frontend-dev build up down logs e2e
+.PHONY: openapi backend-lint backend-typecheck backend-test frontend-install frontend-test frontend-dev build up down logs e2e cloud-parity cloud-parity-down
 
 # Backend ------------------------------------------------------------
 
@@ -44,3 +44,14 @@ e2e:
 	docker compose down -v --remove-orphans
 	docker compose up -d --build --wait
 	cd e2e && npm install && npx playwright install chromium && npx playwright test
+
+# Cloud parity (plan §11/§12 Phase 5): boots the SAME image under the cloud
+# compose file — external-style DB, S3-compatible storage (SeaweedFS), open
+# registration — proving zero code divergence offline.
+cloud-parity:
+	docker compose build
+	JWT_SECRET=$$(openssl rand -hex 32) docker compose -f compose.cloud.yaml --profile parity up -d --wait
+	@echo "Cloud parity stack up: http://localhost:8000 (open registration)"
+
+cloud-parity-down:
+	docker compose -f compose.cloud.yaml --profile parity down -v --remove-orphans

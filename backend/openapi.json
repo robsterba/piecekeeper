@@ -905,6 +905,31 @@
         "title": "MergeIn",
         "type": "object"
       },
+      "NarrativeOut": {
+        "description": "The cached LLM narrative, when one has been generated.",
+        "properties": {
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model",
+          "computed_at"
+        ],
+        "title": "NarrativeOut",
+        "type": "object"
+      },
       "PhotoOut": {
         "description": "Photo metadata plus signed media URLs (plan \u00a78: signed-URL serving).",
         "properties": {
@@ -1239,6 +1264,78 @@
           "workspace_id"
         ],
         "title": "PuzzleOut",
+        "type": "object"
+      },
+      "RecommendationOut": {
+        "description": "One ranked what-to-build-next suggestion.\n\nThe ``sponsored`` (default false) and ``source`` fields are the \u00a714\nmonetization hooks: a future sponsored slot is a ranking/config change,\nnever a contract break for existing clients.",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "puzzle": {
+            "$ref": "#/components/schemas/PuzzleOut"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source": {
+            "default": "heuristic",
+            "enum": [
+              "heuristic",
+              "sponsored"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "sponsored": {
+            "default": false,
+            "title": "Sponsored",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "status",
+          "puzzle",
+          "score",
+          "reason"
+        ],
+        "title": "RecommendationOut",
+        "type": "object"
+      },
+      "RecommendationsOut": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecommendationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "narrative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrativeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RecommendationsOut",
         "type": "object"
       },
       "RefreshRequest": {
@@ -3668,6 +3765,56 @@
         "summary": "Serve a photo variant by expiring signature (no bearer token needed)",
         "tags": [
           "completions"
+        ]
+      }
+    },
+    "/api/v1/recommendations": {
+      "get": {
+        "operationId": "get_recommendations_api_v1_recommendations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Ranked what-to-build-next ideas from wishlist and shelf (plan \u00a712 Phase 5)",
+        "tags": [
+          "recommendations"
         ]
       }
     },

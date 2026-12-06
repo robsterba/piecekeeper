@@ -19,13 +19,29 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
 
     # Object storage (build plan §8): same app code, config only.
-    # local = API-served volume (self-host default); minio/s3 land with Phase 5
-    # cloud hardening (§11) behind the same StorageBackend interface.
+    # local = API-served volume (self-host default). "minio" = any
+    # S3-compatible server with an explicit endpoint (§11 cloud path):
+    # SeaweedFS, Garage, MinIO built from source, R2... — the protocol is
+    # identical, only the endpoint differs. "s3" = AWS (endpoint optional).
+    # (MinIO deleted its Docker Hub images in Sep 2026; the backend name
+    # stuck as the self-host S3-compatible value.)
     storage_backend: Literal["local", "minio", "s3"] = "local"
     storage_local_dir: str = "./media"
+    storage_s3_endpoint: str = ""  # e.g. http://minio:9000 (required for minio)
+    storage_s3_bucket: str = ""
+    storage_s3_access_key: str = ""
+    storage_s3_secret_key: str = ""
+    storage_s3_region: str = "us-east-1"
     media_max_upload_bytes: int = 15 * 1024 * 1024
     # Pluggable barcode lookup providers (§6): adapter names, in priority order.
     lookup_providers: list[str] = []
+    # Narrative LLM (plan §12 Phase 5): any OpenAI-compatible chat endpoint —
+    # local Ollama (RECOMMENDATION_LLM_URL=http://rxps:11434/v1) or a hosted
+    # API. Empty URL = narratives disabled, zero impact on anything else.
+    recommendation_llm_url: str = ""
+    recommendation_llm_model: str = "llama3.2"
+    recommendation_llm_api_key: str = ""
+    recommendation_llm_timeout_seconds: float = 20.0
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

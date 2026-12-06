@@ -52,3 +52,4 @@ def register_tasks() -> None:
     """
     import app.modules.catalog.tasks  # noqa: F401  (registration side effect)
     import app.modules.completions.tasks  # noqa: F401  (registration side effect)
+    import app.modules.recommendations.tasks  # noqa: F401  (registration side effect)

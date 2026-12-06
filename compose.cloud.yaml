@@ -1,0 +1,187 @@
+# PieceKeeper — cloud deployment (build plan §11).
+#
+# Same image as the self-host compose, config only (the §11 constraint: zero
+# code divergence). TLS termination and rate limiting stay at the reverse
+# proxy (NPM / Traefik / Cloudflare) — never in the app — so self-host and
+# cloud share one binary. The api entrypoint runs `alembic upgrade head` before
+# serving, so a fresh database (managed or parity) migrates itself.
+#
+# Acceptance proof — offline parity boot of the same image (plan §12 Phase 5):
+#   docker compose build          # builds and tags piecekeeper:local
+#   JWT_SECRET=$(openssl rand -hex 32) \
+#     docker compose -f compose.cloud.yaml --profile parity up -d --wait
+#   curl -fsS http://localhost:8000/health        # {"status":"ok"}
+#   # open registration (cloud mode): create an account at http://localhost:8000
+#   docker compose -f compose.cloud.yaml --profile parity down -v
+#
+# Real cloud deploy: export real values for the variables below (managed
+# Postgres DSN in DATABASE_URL, S3/MinIO creds, JWT_SECRET, CLOUD_IMAGE=your
+# GHCR ref). Every default points at the parity profile's local services, so
+# a forgotten variable fails fast against an unreachable hostname instead of
+# silently misconfiguring.
+#
+# Optional nightly pg_dump to S3 (§11): enable with --profile backup.
+#
+# Storage note (plan §8 was written for MinIO, which deleted its Docker Hub
+# images in Sep 2026): STORAGE_BACKEND=minio means "any S3-compatible server
+# with an explicit endpoint". The parity profile runs SeaweedFS; production
+# can use SeaweedFS, Garage, MinIO built from source, R2, or real S3 — same
+# app code, endpoint only.
+
+services:
+  api:
+    # Cloud: set CLOUD_IMAGE (e.g. ghcr.io/<owner>/piecekeeper:latest).
+    # Default reuses the image the dev compose builds locally.
+    image: ${CLOUD_IMAGE:-piecekeeper:local}
+    restart: unless-stopped
+    command: ["api"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://piecekeeper:piecekeeper@parity-db:5432/piecekeeper}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
+      REGISTRATION_MODE: open
+      CORS_ORIGINS: ${CORS_ORIGINS:-[]}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-minio}
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-http://parity-s3:8333}
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-piecekeeper-media}
+      STORAGE_S3_ACCESS_KEY: ${STORAGE_S3_ACCESS_KEY:-parity}
+      STORAGE_S3_SECRET_KEY: ${STORAGE_S3_SECRET_KEY:-parity}
+      STORAGE_S3_REGION: ${STORAGE_S3_REGION:-us-east-1}
+      MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-15728640}
+      RECOMMENDATION_LLM_URL: ${RECOMMENDATION_LLM_URL:-}
+      RECOMMENDATION_LLM_MODEL: ${RECOMMENDATION_LLM_MODEL:-llama3.2}
+      RECOMMENDATION_LLM_API_KEY: ${RECOMMENDATION_LLM_API_KEY:-}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    # No depends_on: the parity services are profile-scoped and a cloud
+    # database is external; the healthcheck's retries cover startup races.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    image: ${CLOUD_IMAGE:-piecekeeper:local}
+    restart: unless-stopped
+    command: ["worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://piecekeeper:piecekeeper@parity-db:5432/piecekeeper}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-minio}
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-http://parity-s3:8333}
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-piecekeeper-media}
+      STORAGE_S3_ACCESS_KEY: ${STORAGE_S3_ACCESS_KEY:-parity}
+      STORAGE_S3_SECRET_KEY: ${STORAGE_S3_SECRET_KEY:-parity}
+      STORAGE_S3_REGION: ${STORAGE_S3_REGION:-us-east-1}
+      RECOMMENDATION_LLM_URL: ${RECOMMENDATION_LLM_URL:-}
+      RECOMMENDATION_LLM_MODEL: ${RECOMMENDATION_LLM_MODEL:-llama3.2}
+      RECOMMENDATION_LLM_API_KEY: ${RECOMMENDATION_LLM_API_KEY:-}
+
+  # -- Parity profile: offline proof that this file boots the same image ------
+
+  parity-db:
+    profiles: [parity]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Credentials are hardcoded on purpose: this is the offline parity
+    # stack (§12 acceptance), not a configurable production service. Fixed
+    # values keep it in lockstep with the api/worker DATABASE_URL default
+    # and immune to ambient .env leakage (the dev .env sets
+    # POSTGRES_PASSWORD; interpolating it here would silently repoint this
+    # container while the app kept the default DSN and failed to connect).
+    environment:
+      POSTGRES_USER: piecekeeper
+      POSTGRES_PASSWORD: piecekeeper
+      POSTGRES_DB: piecekeeper
+    volumes:
+      - parity-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U piecekeeper -d piecekeeper"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # S3-compatible server for the parity stack (SeaweedFS all-in-one, S3 on
+  # :8333, anonymous auth: any non-empty credentials are accepted; the app
+  # still sends the ones configured below).
+  parity-s3:
+    profiles: [parity]
+    image: chrislusf/seaweedfs:latest  # parity tool; pin a release for production
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3"]
+    volumes:
+      - parity-s3-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8333/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Bucket bootstrap, run by the app image itself (boto3 ships in it): the
+  # parity stack is one image plus well-known third-party servers.
+  parity-s3-init:
+    profiles: [parity]
+    image: ${CLOUD_IMAGE:-piecekeeper:local}
+    restart: "no"
+    depends_on:
+      parity-s3:
+        condition: service_healthy
+    environment:
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-http://parity-s3:8333}
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-piecekeeper-media}
+      STORAGE_S3_ACCESS_KEY: ${STORAGE_S3_ACCESS_KEY:-parity}
+      STORAGE_S3_SECRET_KEY: ${STORAGE_S3_SECRET_KEY:-parity}
+    entrypoint:
+      - python
+      - -c
+      - |
+        import os, time
+        import boto3
+        endpoint = os.environ["STORAGE_S3_ENDPOINT"]
+        bucket = os.environ["STORAGE_S3_BUCKET"]
+        client = boto3.client(
+            "s3",
+            endpoint_url=endpoint,
+            region_name="us-east-1",
+            aws_access_key_id=os.environ["STORAGE_S3_ACCESS_KEY"],
+            aws_secret_access_key=os.environ["STORAGE_S3_SECRET_KEY"],
+        )
+        for _ in range(30):
+            try:
+                names = [b["Name"] for b in client.list_buckets()["Buckets"]]
+                if bucket not in names:
+                    client.create_bucket(Bucket=bucket)
+                print("bucket ready:", bucket)
+                break
+            except Exception as exc:
+                print("waiting for", endpoint, ":", exc)
+                time.sleep(2)
+        else:
+            raise SystemExit("S3 endpoint never became ready")
+
+  # -- Backup profile: nightly pg_dump to S3 (plan §11) ------------------------
+  # Optional ops tooling (not the app image). Verify the env var names against
+  # the image's README when enabling: schickling/postgres-backup-s3.
+
+  backup:
+    profiles: [backup]
+    image: schickling/postgres-backup-s3
+    restart: unless-stopped
+    environment:
+      SCHEDULE: ${BACKUP_SCHEDULE:-@daily}
+      POSTGRES_HOST: ${POSTGRES_HOST:-parity-db}
+      POSTGRES_DATABASE: ${POSTGRES_DB:-piecekeeper}
+      POSTGRES_USER: ${POSTGRES_USER:-piecekeeper}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-piecekeeper}
+      S3_BUCKET: ${BACKUP_S3_BUCKET:-piecekeeper-backups}
+      S3_PREFIX: ${BACKUP_S3_PREFIX:-piecekeeper-db}
+      AWS_ACCESS_KEY_ID: ${STORAGE_S3_ACCESS_KEY:-parity}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_S3_SECRET_KEY:-parity}
+      AWS_REGION: ${STORAGE_S3_REGION:-us-east-1}
+      # Raw S3 endpoint: keep for MinIO targets; unset for AWS.
+      S3_HOST: ${BACKUP_S3_HOST:-http://parity-s3:8333}
+
+volumes:
+  parity-db-data:
+  parity-s3-data:

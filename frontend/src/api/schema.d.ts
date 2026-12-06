@@ -414,6 +414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ranked what-to-build-next ideas from wishlist and shelf (plan §12 Phase 5) */
+        get: operations["get_recommendations_api_v1_recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/share": {
         parameters: {
             query?: never;
@@ -1047,6 +1064,21 @@ export interface components {
             into: string;
         };
         /**
+         * NarrativeOut
+         * @description The cached LLM narrative, when one has been generated.
+         */
+        NarrativeOut: {
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Model */
+            model: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * PhotoOut
          * @description Photo metadata plus signed media URLs (plan §8: signed-URL serving).
          */
@@ -1148,6 +1180,48 @@ export interface components {
             verified_by_user_id: string | null;
             /** Workspace Id */
             workspace_id: string | null;
+        };
+        /**
+         * RecommendationOut
+         * @description One ranked what-to-build-next suggestion.
+         *
+         *     The ``sponsored`` (default false) and ``source`` fields are the §14
+         *     monetization hooks: a future sponsored slot is a ranking/config change,
+         *     never a contract break for existing clients.
+         */
+        RecommendationOut: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            puzzle: components["schemas"]["PuzzleOut"];
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number;
+            /**
+             * Source
+             * @default heuristic
+             * @enum {string}
+             */
+            source: "heuristic" | "sponsored";
+            /**
+             * Sponsored
+             * @default false
+             */
+            sponsored: boolean;
+            /** Status */
+            status: string;
+        };
+        /** RecommendationsOut */
+        RecommendationsOut: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["RecommendationOut"][];
+            narrative?: components["schemas"]["NarrativeOut"] | null;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -2485,6 +2559,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recommendations_api_v1_recommendations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

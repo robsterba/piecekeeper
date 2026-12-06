@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { ApiError } from "../api/client";
+import {
+  listRecommendations,
+  type RecommendationsOut,
+} from "../api/recommendations";
+import { StatusBadge } from "../components/StatusBadge";
+
+/** Phase 5 (plan §12): ranked what-to-build-next ideas plus the cached
+ * LLM narrative when one is configured (absent by default — the heuristics
+ * are the product; the narrative is a decoration). */
+export function RecommendationsPage() {
+  const [data, setData] = useState<RecommendationsOut | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listRecommendations()
+      .then(setData)
+      .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load ideas"));
+  }, []);
+
+  if (error) return <div className="page"><p className="form-error" role="alert">{error}</p></div>;
+  if (!data) return <div className="page"><p className="empty-state">Loading…</p></div>;
+
+  return (
+    <div className="page page-narrow">
+      <div className="page-head">
+        <h1>Ideas</h1>
+        <div className="page-actions">
+          <Link to="/" className="btn btn-secondary">Collection</Link>
+        </div>
+      </div>
+
+      {data.narrative ? (
+        <div className="card narrative-card">
+          <p className="narrative-text">{data.narrative.text}</p>
+          <p className="muted narrative-model">{data.narrative.model}</p>
+        </div>
+      ) : null}
+
+      {data.items.length === 0 ? (
+        <p className="empty-state">
+          Nothing to suggest yet — add a puzzle to your wishlist or leave one unopened.
+        </p>
+      ) : (
+        <ul className="recommendation-list">
+          {data.items.map((rec) => (
+            <li key={rec.item_id} className="card recommendation-card">
+              <div className="recommendation-head">
+                <Link to={`/items/${rec.item_id}`} className="recommendation-title">
+                  {rec.puzzle.title}
+                </Link>
+                <StatusBadge status={rec.status} />
+                {rec.sponsored ? <span className="chip">Sponsored</span> : null}
+              </div>
+              <p className="item-card-meta">
+                {rec.puzzle.brand} · {rec.puzzle.piece_count.toLocaleString()} pieces
+              </p>
+              <p className="recommendation-reason">{rec.reason}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

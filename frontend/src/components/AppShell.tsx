@@ -22,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="header-actions">
           {user ? (
             <>
+              <Link to="/ideas">Ideas</Link>
               <Link to="/scan">Scan</Link>
               <Link to="/speed">Speed</Link>
               <Link to="/settings">Settings</Link>

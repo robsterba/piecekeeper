@@ -95,6 +95,21 @@ jobs:
         working-directory: e2e
         run: npx playwright test
 
+      # Cloud parity (plan §12 Phase 5 acceptance): the cloud compose file
+      # boots the same image — external-style DB, S3-compatible storage
+      # (SeaweedFS), open registration — against the image built above.
+      - name: Cloud parity boot (compose.cloud.yaml)
+        run: |
+          docker compose down -v --remove-orphans
+          JWT_SECRET=ci-cloud-parity-secret \
+            docker compose -f compose.cloud.yaml --profile parity up -d --wait
+          curl -fsS http://localhost:8000/health
+          curl -fsS -o /dev/null -w "%{http_code}\n" -X POST \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ci-parity@example.com","password":"password123"}' \
+            http://localhost:8000/api/v1/auth/register | grep -qx 201
+          docker compose -f compose.cloud.yaml --profile parity down -v --remove-orphans
+
   image:
     name: Build and push image (GHCR, main only)
     runs-on: ubuntu-latest
