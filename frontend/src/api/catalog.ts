@@ -13,6 +13,14 @@ export async function lookupBarcode(barcode: string): Promise<LookupOut> {
   return apiJson<LookupOut>(`/api/v1/catalog/lookup?${query}`);
 }
 
+/** Catalog browse/search (v0.2.0 management): a query filters by brand, title,
+ * or artist; an empty query lists the most recent entries. */
+export async function searchPuzzles(q?: string, limit = 50): Promise<PuzzleOut[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (q?.trim()) params.set("q", q.trim());
+  return apiJson<PuzzleOut[]>(`/api/v1/catalog/puzzles?${params}`);
+}
+
 /** Scan-to-confirm (plan §6 step 6): verify another puzzler's contribution. */
 export async function confirmPuzzle(puzzleId: string): Promise<PuzzleOut> {
   return apiJson<PuzzleOut>(`/api/v1/catalog/puzzles/${puzzleId}/confirm`, {

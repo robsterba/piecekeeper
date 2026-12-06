@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../api/client";
 import {
   ITEM_STATUSES,
@@ -16,17 +17,20 @@ import {
   type ItemStatus,
 } from "../api/collection";
 import { CompletionPhotos } from "../components/CompletionPhotos";
+import { PuzzleEditForm } from "../components/PuzzleEditForm";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function ItemDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [item, setItem] = useState<CollectionItemOut | null>(null);
   const [completions, setCompletions] = useState<CompletionOut[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [borrower, setBorrower] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingPuzzle, setEditingPuzzle] = useState(false);
 
   const reload = useCallback(async () => {
     if (!id) return;
@@ -206,6 +210,38 @@ export function ItemDetailPage() {
             <p>{item.notes}</p>
           </div>
         ) : null}
+      </div>
+
+      <div className="card form-stack">
+        <h2>Catalog entry</h2>
+        <p className="form-hint">
+          {item.puzzle.verified
+            ? "Verified community entry — shared by every puzzler who owns this puzzle."
+            : "Unverified entry — fixes keep it unverified until another puzzler confirms them."}
+        </p>
+        {editingPuzzle ? (
+          <PuzzleEditForm
+            puzzle={item.puzzle}
+            onSaved={() => {
+              setEditingPuzzle(false);
+              void reload(); // refresh item + re-rated completion history
+            }}
+          />
+        ) : item.puzzle.verified && !user?.is_superuser ? (
+          <p className="muted">
+            Details are locked — flag the entry from the scan screen if something is wrong.
+          </p>
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setEditingPuzzle(true)}
+            >
+              Edit catalog details
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card form-stack">

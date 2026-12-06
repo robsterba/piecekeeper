@@ -26,7 +26,8 @@ router = APIRouter(prefix="/catalog", tags=["catalog"])
 @router.get(
     "/puzzles",
     response_model=list[PuzzleOut],
-    summary="Search the puzzle catalog (title, brand, artist, or exact barcode)",
+    summary="Search the puzzle catalog (title, brand, artist, or exact barcode); "
+    "an empty query lists the most recent entries",
 )
 async def search_puzzles(
     q: str | None = None,
@@ -47,9 +48,13 @@ async def search_puzzles(
                 Puzzle.artist.ilike(like),
             )
         )
+    # v0.2.0: no query = browse mode (recent first) so the catalog management
+    # view has a default listing; search matches stay title-ordered.
+    if q or barcode:
+        stmt = stmt.order_by(Puzzle.title.asc())
     else:
-        return []
-    stmt = stmt.order_by(Puzzle.title.asc()).limit(limit)
+        stmt = stmt.order_by(Puzzle.created_at.desc(), Puzzle.id.desc())
+    stmt = stmt.limit(limit)
     return [PuzzleOut.model_validate(p) for p in (await session.execute(stmt)).scalars()]
 
 
@@ -98,7 +103,7 @@ async def lookup_barcode(
 @router.patch(
     "/puzzles/{puzzle_id}",
     response_model=PuzzleOut,
-    summary="Correct an unverified catalog entry (contributor edit or confirm-on-correct)",
+    summary="Correct a catalog entry (unverified for everyone; any entry for superusers)",
 )
 async def correct_puzzle(
     puzzle_id: uuid.UUID,
@@ -106,15 +111,21 @@ async def correct_puzzle(
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PuzzleOut:
-    """Unverified entries only: the contributor's own edit stays unverified;
+    """Unverified entries: the contributor's own edit stays unverified;
     anyone else's correction verifies the entry (they have the box in hand).
-    Verified entries are immutable — flag them instead (409)."""
+    Verified entries are immutable for regular users — flag them instead
+    (409) — but a superuser may edit them (v0.2.0 catalog management);
+    the entry stays verified."""
     puzzle = await service.get_puzzle(session, puzzle_id)
     if puzzle is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
     try:
         puzzle = await service.correct_puzzle(
-            session, puzzle, user.id, body.model_dump(exclude_unset=True)
+            session,
+            puzzle,
+            user.id,
+            body.model_dump(exclude_unset=True),
+            as_superuser=user.is_superuser,
         )
     except service.CatalogStateError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc

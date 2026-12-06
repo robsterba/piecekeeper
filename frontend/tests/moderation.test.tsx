@@ -11,9 +11,18 @@ vi.mock("../src/api/catalog", () => ({
   dismissFlag: vi.fn(),
   listDuplicates: vi.fn(),
   mergePuzzle: vi.fn(),
+  searchPuzzles: vi.fn(),
+  correctPuzzle: vi.fn(),
 }));
 
-import { dismissFlag, listDuplicates, listFlags, mergePuzzle } from "../src/api/catalog";
+import {
+  correctPuzzle,
+  dismissFlag,
+  listDuplicates,
+  listFlags,
+  mergePuzzle,
+  searchPuzzles,
+} from "../src/api/catalog";
 
 function flagFixture(): FlagListOut {
   return {
@@ -71,6 +80,8 @@ beforeEach(() => {
   vi.mocked(dismissFlag).mockReset();
   vi.mocked(listDuplicates).mockReset();
   vi.mocked(mergePuzzle).mockReset();
+  vi.mocked(searchPuzzles).mockReset().mockResolvedValue([]);
+  vi.mocked(correctPuzzle).mockReset();
 });
 
 function renderPanel() {

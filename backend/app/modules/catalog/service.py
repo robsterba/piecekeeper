@@ -248,15 +248,25 @@ async def confirm_puzzle(session: AsyncSession, puzzle: Puzzle, user_id: uuid.UU
 
 
 async def correct_puzzle(
-    session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID, fields: dict[str, object]
+    session: AsyncSession,
+    puzzle: Puzzle,
+    user_id: uuid.UUID,
+    fields: dict[str, object],
+    *,
+    as_superuser: bool = False,
 ) -> Puzzle:
-    """Correct an unverified entry's details (plan §12 verification flow).
+    """Correct a catalog entry's details (plan §12 verification flow).
 
     The contributor may fix their own entry (it stays unverified — self-edits
     never verify). Anyone else's correction counts as a confirmation: they
     have the box in hand, so the corrected entry becomes verified.
+
+    Catalog management (v0.2.0): a superuser may also edit a *verified*
+    entry. The fix is trusted, so the entry stays verified — its
+    verified_at/by provenance describe the original scan confirmation, not
+    the management edit.
     """
-    if puzzle.verified:
+    if puzzle.verified and not as_superuser:
         raise CatalogStateError("Puzzle is already verified; flag it for moderation instead")
     if "brand" in fields and fields["brand"] is not None:
         puzzle.brand = _normalize_text(str(fields["brand"]))
@@ -271,7 +281,9 @@ async def correct_puzzle(
     if "image_url" in fields:
         puzzle.image_url = str(fields["image_url"]).strip() if fields["image_url"] else None
 
-    if await _is_contributor(session, puzzle, user_id):
+    if puzzle.verified or await _is_contributor(session, puzzle, user_id):
+        # Verified here means a superuser management edit: commit the fix
+        # as-is. Contributor self-edits keep the entry unverified.
         session.add(puzzle)
         await session.commit()
         await session.refresh(puzzle)

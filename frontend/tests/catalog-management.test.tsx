@@ -1,0 +1,293 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import { ThemeProvider } from "../src/theme/ThemeContext";
+import { AuthProvider } from "../src/auth/AuthContext";
+import { ItemDetailPage } from "../src/pages/ItemDetailPage";
+import { ModerationPanel } from "../src/components/ModerationPanel";
+import { PuzzleEditForm } from "../src/components/PuzzleEditForm";
+import { ApiError } from "../src/api/client";
+import type { CollectionItemOut } from "../src/api/collection";
+import type { PuzzleOut } from "../src/api/catalog";
+
+vi.mock("../src/api/collection", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/api/collection")>()),
+  getItem: vi.fn(),
+  listCompletions: vi.fn(),
+}));
+
+vi.mock("../src/api/catalog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/api/catalog")>()),
+  correctPuzzle: vi.fn(),
+  searchPuzzles: vi.fn(),
+  listFlags: vi.fn(),
+  listDuplicates: vi.fn(),
+  mergePuzzle: vi.fn(),
+}));
+
+vi.mock("../src/api/photos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/api/photos")>()),
+  listPhotos: vi.fn(),
+  uploadPhoto: vi.fn(),
+}));
+
+import { getItem, listCompletions } from "../src/api/collection";
+import { correctPuzzle, listDuplicates, listFlags, searchPuzzles } from "../src/api/catalog";
+import { listPhotos } from "../src/api/photos";
+
+function makePuzzle(overrides: Partial<PuzzleOut> = {}): PuzzleOut {
+  return {
+    id: "puzzle-1",
+    barcode: "4001234567890",
+    brand: "Ravensburger",
+    title: "Blossom Bounty",
+    piece_count: 1000,
+    artist: "Maria Berg",
+    dimensions: "70 x 50 cm",
+    image_url: null,
+    source: "user",
+    verified: false,
+    verified_at: null,
+    verified_by_user_id: null,
+    workspace_id: null,
+    ...overrides,
+  };
+}
+
+function makeItem(puzzle: PuzzleOut): CollectionItemOut {
+  return {
+    id: "item-1",
+    puzzle,
+    status: "in_collection",
+    borrower: null,
+    completions_count: 0,
+    created_at: "2025-12-01T10:00:00Z",
+    updated_at: "2025-12-01T10:00:00Z",
+    difficulty_rating: null,
+    lent_out_at: null,
+    missing_pieces: 0,
+    notes: null,
+    storage_location: null,
+    tags: [],
+    workspace_id: "ws-1",
+  };
+}
+
+function signIn(isSuperuser: boolean) {
+  window.localStorage.setItem(
+    "piecekeeper-user",
+    JSON.stringify({
+      id: "u1",
+      email: "puzzler@example.com",
+      is_active: true,
+      is_superuser: isSuperuser,
+      is_verified: false,
+      created_at: "2026-12-01T00:00:00Z",
+    }),
+  );
+  window.localStorage.setItem(
+    "piecekeeper-auth",
+    JSON.stringify({ access_token: "t", refresh_token: "r" }),
+  );
+}
+
+function renderDetail() {
+  return render(
+    <ThemeProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/items/item-1"]}>
+          <Routes>
+            <Route path="/items/:id" element={<ItemDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </ThemeProvider>,
+  );
+}
+
+function renderPanel() {
+  return render(
+    <ThemeProvider>
+      <ModerationPanel />
+    </ThemeProvider>,
+  );
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.mocked(getItem).mockReset();
+  vi.mocked(listCompletions).mockReset().mockResolvedValue([]);
+  vi.mocked(correctPuzzle).mockReset();
+  vi.mocked(searchPuzzles).mockReset().mockResolvedValue([]);
+  vi.mocked(listFlags).mockReset().mockResolvedValue([]);
+  vi.mocked(listDuplicates).mockReset().mockResolvedValue([]);
+  vi.mocked(listPhotos).mockReset().mockResolvedValue([]);
+});
+
+describe("PuzzleEditForm", () => {
+  it("sends the full edited state and clears emptied fields", async () => {
+    const saved: PuzzleOut[] = [];
+    vi.mocked(correctPuzzle).mockResolvedValue(
+      makePuzzle({ id: "puzzle-1", brand: "Educa", piece_count: 500, artist: null }),
+    );
+    render(
+      <ThemeProvider>
+        <PuzzleEditForm puzzle={makePuzzle()} onSaved={(p) => saved.push(p)} />
+      </ThemeProvider>,
+    );
+
+    await userEvent.clear(screen.getByLabelText(/Brand/));
+    await userEvent.type(screen.getByLabelText(/Brand/), "Educa");
+    await userEvent.clear(screen.getByLabelText(/Pieces/));
+    await userEvent.type(screen.getByLabelText(/Pieces/), "500");
+    await userEvent.clear(screen.getByLabelText(/Artist/));
+    await userEvent.click(screen.getByRole("button", { name: "Save catalog entry" }));
+
+    await waitFor(() => expect(correctPuzzle).toHaveBeenCalledTimes(1));
+    expect(correctPuzzle).toHaveBeenCalledWith("puzzle-1", {
+      brand: "Educa",
+      title: "Blossom Bounty",
+      piece_count: 500,
+      artist: null,
+      dimensions: "70 x 50 cm",
+      image_url: null,
+    });
+    expect(saved[0]?.piece_count).toBe(500);
+  });
+
+  it("shows the API error detail when saving fails", async () => {
+    vi.mocked(correctPuzzle).mockRejectedValue(
+      new ApiError(409, "Verified entries are locked"),
+    );
+    render(
+      <ThemeProvider>
+        <PuzzleEditForm puzzle={makePuzzle()} onSaved={() => undefined} />
+      </ThemeProvider>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Save catalog entry" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Verified entries are locked",
+    );
+  });
+});
+
+describe("ItemDetailPage catalog entry card", () => {
+  it("locks a verified entry for regular users", async () => {
+    signIn(false);
+    vi.mocked(getItem).mockResolvedValue(
+      makeItem(
+        makePuzzle({
+          verified: true,
+          verified_at: "2025-12-01T10:00:00Z",
+          verified_by_user_id: "user-2",
+        }),
+      ),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByText(/Details are locked/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit catalog details" })).toBeNull();
+    expect(screen.getByText(/Verified community entry/)).toBeVisible();
+  });
+
+  it("lets a superuser fix a verified entry and reloads the item", async () => {
+    signIn(true);
+    const original = makePuzzle({
+      verified: true,
+      verified_at: "2025-12-01T10:00:00Z",
+      verified_by_user_id: "user-2",
+    });
+    const updated = makePuzzle({
+      verified: true,
+      verified_at: "2025-12-01T10:00:00Z",
+      verified_by_user_id: "user-2",
+      piece_count: 1500,
+    });
+    vi.mocked(getItem).mockResolvedValueOnce(makeItem(original)).mockResolvedValue(makeItem(updated));
+    vi.mocked(correctPuzzle).mockResolvedValue(updated);
+
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Edit catalog details" }));
+
+    await userEvent.clear(screen.getByLabelText(/Pieces/));
+    await userEvent.type(screen.getByLabelText(/Pieces/), "1500");
+    await userEvent.click(screen.getByRole("button", { name: "Save catalog entry" }));
+
+    expect(await screen.findByText("1,500")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save catalog entry" })).toBeNull();
+    expect(getItem).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers an edit form for the owner of an unverified entry", async () => {
+    signIn(false);
+    vi.mocked(getItem).mockResolvedValue(makeItem(makePuzzle({ verified: false })));
+    vi.mocked(correctPuzzle).mockResolvedValue(makePuzzle({ piece_count: 500 }));
+
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
+    expect(screen.getByText(/Unverified entry/)).toBeVisible();
+    expect(screen.queryByText(/Details are locked/)).toBeNull();
+  });
+});
+
+describe("ModerationPanel catalog entries", () => {
+  it("lists entries, searches while typing, and edits inline", async () => {
+    const entry = makePuzzle({
+      id: "p-entry",
+      brand: "Educa",
+      title: "Mouse Bookshop",
+      piece_count: 500,
+      barcode: "841234567890",
+    });
+    const updated = makePuzzle({
+      id: "p-entry",
+      brand: "Educa",
+      title: "Mouse Bookshop",
+      piece_count: 1000,
+      barcode: "841234567890",
+    });
+    vi.mocked(searchPuzzles).mockResolvedValue([entry]);
+    vi.mocked(correctPuzzle).mockResolvedValue(updated);
+
+    renderPanel();
+
+    expect(await screen.findByText(/Mouse Bookshop/)).toBeVisible();
+    expect(screen.getByText(/Unverified/)).toBeVisible();
+    expect(screen.getByText(/841234567890/)).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText("Search catalog entries"), "mous");
+    await waitFor(() => expect(searchPuzzles).toHaveBeenLastCalledWith("mous"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.clear(screen.getByLabelText(/Pieces/));
+    await userEvent.type(screen.getByLabelText(/Pieces/), "1000");
+    await userEvent.click(screen.getByRole("button", { name: "Save catalog entry" }));
+
+    await waitFor(() => expect(correctPuzzle).toHaveBeenCalledWith("p-entry", {
+      brand: "Educa",
+      title: "Mouse Bookshop",
+      piece_count: 1000,
+      artist: "Maria Berg",
+      dimensions: "70 x 50 cm",
+      image_url: null,
+    }));
+    expect(await screen.findByText(/1,000 pieces/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save catalog entry" })).toBeNull();
+  });
+
+  it("shows the empty state when the catalog search finds nothing", async () => {
+    vi.mocked(searchPuzzles).mockResolvedValue([]);
+
+    renderPanel();
+
+    expect(await screen.findByText(/No catalog entries found/)).toBeVisible();
+  });
+});

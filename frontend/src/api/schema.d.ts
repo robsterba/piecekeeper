@@ -151,7 +151,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search the puzzle catalog (title, brand, artist, or exact barcode) */
+        /** Search the puzzle catalog (title, brand, artist, or exact barcode); an empty query lists the most recent entries */
         get: operations["search_puzzles_api_v1_catalog_puzzles_get"];
         put?: never;
         post?: never;
@@ -176,10 +176,12 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Correct an unverified catalog entry (contributor edit or confirm-on-correct)
-         * @description Unverified entries only: the contributor's own edit stays unverified;
+         * Correct a catalog entry (unverified for everyone; any entry for superusers)
+         * @description Unverified entries: the contributor's own edit stays unverified;
          *     anyone else's correction verifies the entry (they have the box in hand).
-         *     Verified entries are immutable — flag them instead (409).
+         *     Verified entries are immutable for regular users — flag them instead
+         *     (409) — but a superuser may edit them (v0.2.0 catalog management);
+         *     the entry stays verified.
          */
         patch: operations["correct_puzzle_api_v1_catalog_puzzles__puzzle_id__patch"];
         trace?: never;

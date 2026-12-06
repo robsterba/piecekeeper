@@ -132,9 +132,11 @@ async def test_correction_of_verified_entry_is_rejected(api, admin):
     )
     assert confirm.status_code == 200
 
+    # Regular users still get the immutability rule (v0.2.0 made verified
+    # entries editable for superusers only).
     response = await api.patch(
         f"/api/v1/catalog/puzzles/{puzzle['id']}",
-        headers=bearer(admin["tokens"]),
+        headers=bearer(contributor["tokens"]),
         json={"piece_count": 500},
     )
     assert response.status_code == 409

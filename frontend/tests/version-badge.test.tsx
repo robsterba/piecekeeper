@@ -20,14 +20,14 @@ describe("VersionBadge (spec §7.3)", () => {
   it("renders v{version} from GET /api/version", async () => {
     mockFetch((url) =>
       url === "/api/version"
-        ? new Response(JSON.stringify({ version: "0.1.0" }), { status: 200 })
+        ? new Response(JSON.stringify({ version: "0.2.0" }), { status: 200 })
         : new Response("{}", { status: 404 }),
     );
 
     render(<VersionBadge />);
 
     await waitFor(() => {
-      expect(screen.getByText("v0.1.0")).toBeVisible();
+      expect(screen.getByText("v0.2.0")).toBeVisible();
     });
   });
 
