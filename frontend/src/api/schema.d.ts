@@ -72,6 +72,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Duplicate catalog entries (superuser merge tooling) */
+        get: operations["list_duplicates_api_v1_catalog_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open moderation flags with their puzzles (superuser) */
+        get: operations["list_flags_api_v1_catalog_flags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/flags/{flag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Dismiss a moderation flag (superuser) */
+        delete: operations["dismiss_flag_api_v1_catalog_flags__flag_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/lookup": {
         parameters: {
             query?: never;
@@ -121,6 +172,63 @@ export interface paths {
         get: operations["get_puzzle_api_v1_catalog_puzzles__puzzle_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct an unverified catalog entry (contributor edit or confirm-on-correct)
+         * @description Unverified entries only: the contributor's own edit stays unverified;
+         *     anyone else's correction verifies the entry (they have the box in hand).
+         *     Verified entries are immutable — flag them instead (409).
+         */
+        patch: operations["correct_puzzle_api_v1_catalog_puzzles__puzzle_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/catalog/puzzles/{puzzle_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a community entry from a scan (scan-to-verify, plan §6) */
+        post: operations["confirm_puzzle_api_v1_catalog_puzzles__puzzle_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/puzzles/{puzzle_id}/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Flag a catalog entry for moderation */
+        post: operations["flag_puzzle_api_v1_catalog_puzzles__puzzle_id__flags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/puzzles/{puzzle_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge a duplicate catalog entry into another (superuser) */
+        post: operations["merge_puzzle_api_v1_catalog_puzzles__puzzle_id__merge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -301,6 +409,42 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List share links for workspaces you own */
+        get: operations["list_shares_api_v1_share_get"];
+        put?: never;
+        /** Create a public read-only share link (owner only) */
+        post: operations["create_share_api_v1_share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/share/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public read-only share payload (no auth; unknown or revoked links 404) */
+        get: operations["get_share_api_v1_share__token__get"];
+        put?: never;
+        post?: never;
+        /** Revoke a share link (owner only) */
+        delete: operations["revoke_share_api_v1_share__token__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -679,12 +823,59 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * DuplicateGroupOut
+         * @description Merge candidates sharing (brand, title, piece_count) case-insensitively.
+         */
+        DuplicateGroupOut: {
+            /** Brand */
+            brand: string;
+            /** Piece Count */
+            piece_count: number;
+            /** Puzzles */
+            puzzles: components["schemas"]["PuzzleOut"][];
+            /** Title */
+            title: string;
+        };
         /** ErrorModel */
         ErrorModel: {
             /** Detail */
             detail: string | {
                 [key: string]: string;
             };
+        };
+        /** FlagCreate */
+        FlagCreate: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * FlagListOut
+         * @description A moderation flag plus the entry it points at (superuser triage view).
+         */
+        FlagListOut: {
+            flag: components["schemas"]["FlagOut"];
+            puzzle: components["schemas"]["PuzzleOut"];
+        };
+        /** FlagOut */
+        FlagOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Puzzle Id
+             * Format: uuid
+             */
+            puzzle_id: string;
+            /** Reason */
+            reason: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -847,6 +1038,14 @@ export interface components {
              */
             status: "found" | "not_found";
         };
+        /** MergeIn */
+        MergeIn: {
+            /**
+             * Into
+             * Format: uuid
+             */
+            into: string;
+        };
         /**
          * PhotoOut
          * @description Photo metadata plus signed media URLs (plan §8: signed-URL serving).
@@ -877,6 +1076,26 @@ export interface components {
             web_url: string;
             /** Width */
             width: number;
+        };
+        /**
+         * PuzzleCorrectIn
+         * @description Correction fields for an unverified catalog entry (plan §12).
+         *
+         *     Barcode is deliberately absent: identity is a merge concern, not an edit.
+         */
+        PuzzleCorrectIn: {
+            /** Artist */
+            artist?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Dimensions */
+            dimensions?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Piece Count */
+            piece_count?: number | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * PuzzleCreate
@@ -923,11 +1142,115 @@ export interface components {
             title: string;
             /** Verified */
             verified: boolean;
+            /** Verified At */
+            verified_at: string | null;
+            /** Verified By User Id */
+            verified_by_user_id: string | null;
+            /** Workspace Id */
+            workspace_id: string | null;
         };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** ShareCreate */
+        ShareCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "collection" | "stats";
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
+        /** ShareOut */
+        ShareOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "collection" | "stats";
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Token */
+            token: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string;
+        };
+        /** SharedCollectionOut */
+        SharedCollectionOut: {
+            /** Items */
+            items: components["schemas"]["SharedItemOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * SharedItemOut
+         * @description One collection entry as seen through a public share link.
+         *
+         *     Deliberately excludes personal fields (notes, borrower, storage location,
+         *     missing pieces, difficulty): a shared collection shows what was puzzled,
+         *     not the household's private bookkeeping.
+         */
+        SharedItemOut: {
+            /** Completions Count */
+            completions_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            puzzle: components["schemas"]["PuzzleOut"];
+            /** Status */
+            status: string;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+        };
+        /**
+         * SharedPayloadOut
+         * @description Public share payload: kind decides which section is populated.
+         */
+        SharedPayloadOut: {
+            collection?: components["schemas"]["SharedCollectionOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "collection" | "stats";
+            stats?: components["schemas"]["SharedStatsOut"] | null;
+            /** Workspace Name */
+            workspace_name: string;
+        };
+        /** SharedStatsOut */
+        SharedStatsOut: {
+            summary: components["schemas"]["StatsSummaryOut"];
         };
         /**
          * SpeedHistoryOut
@@ -1373,6 +1696,75 @@ export interface operations {
             };
         };
     };
+    list_duplicates_api_v1_catalog_duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateGroupOut"][];
+                };
+            };
+        };
+    };
+    list_flags_api_v1_catalog_flags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagListOut"][];
+                };
+            };
+        };
+    };
+    dismiss_flag_api_v1_catalog_flags__flag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_barcode_api_v1_catalog_lookup_get: {
         parameters: {
             query: {
@@ -1447,6 +1839,142 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_puzzle_api_v1_catalog_puzzles__puzzle_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PuzzleCorrectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_puzzle_api_v1_catalog_puzzles__puzzle_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PuzzleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flag_puzzle_api_v1_catalog_puzzles__puzzle_id__flags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_puzzle_api_v1_catalog_puzzles__puzzle_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                puzzle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1953,6 +2481,119 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shares_api_v1_share_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"][];
+                };
+            };
+        };
+    };
+    create_share_api_v1_share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_share_api_v1_share__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedPayloadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_share_api_v1_share__token__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

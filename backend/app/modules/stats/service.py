@@ -61,7 +61,14 @@ def _bucket_case():
 async def summary(session: AsyncSession, user_id: uuid.UUID) -> StatsSummaryOut:
     """Aggregate the user's completions overall and per piece-count bucket."""
     workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    return await summary_for_workspaces(session, workspace_ids)
 
+
+async def summary_for_workspaces(
+    session: AsyncSession, workspace_ids: list[uuid.UUID]
+) -> StatsSummaryOut:
+    """Aggregate completions for a set of workspaces (service interface used
+    by the sharing module for public stats share links)."""
     zero = StatsSummaryOut(
         completions=0,
         total_active_seconds=0,

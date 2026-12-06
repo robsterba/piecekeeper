@@ -1,11 +1,62 @@
 import type { components } from "./schema";
-import { apiJson } from "./client";
+import { apiJson, jsonInit } from "./client";
 
 export type LookupOut = components["schemas"]["LookupOut"];
 export type PuzzleOut = components["schemas"]["PuzzleOut"];
+export type PuzzleCorrectIn = components["schemas"]["PuzzleCorrectIn"];
+export type FlagListOut = components["schemas"]["FlagListOut"];
+export type DuplicateGroupOut = components["schemas"]["DuplicateGroupOut"];
 
 /** Scan pipeline step 2 (plan §6): resolve a barcode against the catalog. */
 export async function lookupBarcode(barcode: string): Promise<LookupOut> {
   const query = new URLSearchParams({ barcode });
   return apiJson<LookupOut>(`/api/v1/catalog/lookup?${query}`);
+}
+
+/** Scan-to-confirm (plan §6 step 6): verify another puzzler's contribution. */
+export async function confirmPuzzle(puzzleId: string): Promise<PuzzleOut> {
+  return apiJson<PuzzleOut>(`/api/v1/catalog/puzzles/${puzzleId}/confirm`, {
+    method: "POST",
+  });
+}
+
+/** Correct an unverified entry; a non-contributor's fix also verifies it. */
+export async function correctPuzzle(
+  puzzleId: string,
+  body: PuzzleCorrectIn,
+): Promise<PuzzleOut> {
+  return apiJson<PuzzleOut>(
+    `/api/v1/catalog/puzzles/${puzzleId}`,
+    jsonInit("PATCH", body),
+  );
+}
+
+/** Flag a catalog entry for moderation. */
+export async function flagPuzzle(puzzleId: string, reason: string): Promise<void> {
+  await apiJson<void>(
+    `/api/v1/catalog/puzzles/${puzzleId}/flags`,
+    jsonInit("POST", { reason }),
+  );
+}
+
+/** ---- Superuser moderation tooling ---- */
+
+export async function listFlags(): Promise<FlagListOut[]> {
+  return apiJson<FlagListOut[]>("/api/v1/catalog/flags");
+}
+
+export async function dismissFlag(flagId: string): Promise<void> {
+  await apiJson<void>(`/api/v1/catalog/flags/${flagId}`, { method: "DELETE" });
+}
+
+export async function listDuplicates(): Promise<DuplicateGroupOut[]> {
+  return apiJson<DuplicateGroupOut[]>("/api/v1/catalog/duplicates");
+}
+
+/** Merge the duplicate into the target catalog entry. */
+export async function mergePuzzle(duplicateId: string, into: string): Promise<PuzzleOut> {
+  return apiJson<PuzzleOut>(
+    `/api/v1/catalog/puzzles/${duplicateId}/merge`,
+    jsonInit("POST", { into }),
+  );
 }

@@ -5,11 +5,20 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.modules.auth.deps import current_user
+from app.modules.auth.deps import current_superuser, current_user
 from app.modules.auth.models import User
 from app.modules.catalog import service
 from app.modules.catalog.models import Puzzle
-from app.modules.catalog.schemas import LookupOut, PuzzleOut
+from app.modules.catalog.schemas import (
+    DuplicateGroupOut,
+    FlagCreate,
+    FlagListOut,
+    FlagOut,
+    LookupOut,
+    MergeIn,
+    PuzzleCorrectIn,
+    PuzzleOut,
+)
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -84,3 +93,145 @@ async def lookup_barcode(
         source=outcome.source,
         confidence=outcome.confidence,
     )
+
+
+@router.patch(
+    "/puzzles/{puzzle_id}",
+    response_model=PuzzleOut,
+    summary="Correct an unverified catalog entry (contributor edit or confirm-on-correct)",
+)
+async def correct_puzzle(
+    puzzle_id: uuid.UUID,
+    body: PuzzleCorrectIn,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PuzzleOut:
+    """Unverified entries only: the contributor's own edit stays unverified;
+    anyone else's correction verifies the entry (they have the box in hand).
+    Verified entries are immutable — flag them instead (409)."""
+    puzzle = await service.get_puzzle(session, puzzle_id)
+    if puzzle is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
+    try:
+        puzzle = await service.correct_puzzle(
+            session, puzzle, user.id, body.model_dump(exclude_unset=True)
+        )
+    except service.CatalogStateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except service.ContributionRightsError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    return PuzzleOut.model_validate(puzzle)
+
+
+@router.post(
+    "/puzzles/{puzzle_id}/confirm",
+    response_model=PuzzleOut,
+    status_code=status.HTTP_200_OK,
+    summary="Confirm a community entry from a scan (scan-to-verify, plan §6)",
+)
+async def confirm_puzzle(
+    puzzle_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> PuzzleOut:
+    puzzle = await service.get_puzzle(session, puzzle_id)
+    if puzzle is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
+    try:
+        puzzle = await service.confirm_puzzle(session, puzzle, user.id)
+    except service.CatalogStateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except service.ContributionRightsError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    return PuzzleOut.model_validate(puzzle)
+
+
+@router.post(
+    "/puzzles/{puzzle_id}/flags",
+    response_model=FlagOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Flag a catalog entry for moderation",
+)
+async def flag_puzzle(
+    puzzle_id: uuid.UUID,
+    body: FlagCreate,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> FlagOut:
+    puzzle = await service.get_puzzle(session, puzzle_id)
+    if puzzle is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
+    try:
+        flag = await service.flag_puzzle(session, puzzle, user.id, body.reason)
+    except service.DuplicateFlagError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return FlagOut.model_validate(flag)
+
+
+@router.get(
+    "/flags",
+    response_model=list[FlagListOut],
+    summary="Open moderation flags with their puzzles (superuser)",
+)
+async def list_flags(
+    user: User = Depends(current_superuser),
+    session: AsyncSession = Depends(get_session),
+) -> list[FlagListOut]:
+    return [
+        FlagListOut(flag=FlagOut.model_validate(flag), puzzle=PuzzleOut.model_validate(puzzle))
+        for flag, puzzle in await service.list_flags(session)
+    ]
+
+
+@router.delete(
+    "/flags/{flag_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Dismiss a moderation flag (superuser)",
+)
+async def dismiss_flag(
+    flag_id: uuid.UUID,
+    user: User = Depends(current_superuser),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    if not await service.dismiss_flag(session, flag_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Flag not found")
+
+
+@router.get(
+    "/duplicates",
+    response_model=list[DuplicateGroupOut],
+    summary="Duplicate catalog entries (superuser merge tooling)",
+)
+async def list_duplicates(
+    user: User = Depends(current_superuser),
+    session: AsyncSession = Depends(get_session),
+) -> list[DuplicateGroupOut]:
+    return [
+        DuplicateGroupOut(
+            brand=group.brand,
+            title=group.title,
+            piece_count=group.piece_count,
+            puzzles=[PuzzleOut.model_validate(p) for p in group.puzzles],
+        )
+        for group in await service.duplicate_groups(session)
+    ]
+
+
+@router.post(
+    "/puzzles/{puzzle_id}/merge",
+    response_model=PuzzleOut,
+    summary="Merge a duplicate catalog entry into another (superuser)",
+)
+async def merge_puzzle(
+    puzzle_id: uuid.UUID,
+    body: MergeIn,
+    user: User = Depends(current_superuser),
+    session: AsyncSession = Depends(get_session),
+) -> PuzzleOut:
+    try:
+        target = await service.merge_puzzle(session, puzzle_id, body.into)
+    except service.MergeTargetError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return PuzzleOut.model_validate(target)

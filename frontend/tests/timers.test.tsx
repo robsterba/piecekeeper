@@ -87,6 +87,9 @@ function makeItem(overrides: Partial<CollectionItemOut> = {}): CollectionItemOut
       image_url: null,
       source: "user",
       verified: false,
+      verified_at: null,
+      verified_by_user_id: null,
+      workspace_id: null,
     },
     ...overrides,
   };

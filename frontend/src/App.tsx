@@ -9,6 +9,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ScanPage } from "./pages/ScanPage";
+import { SharedViewPage } from "./pages/SharedViewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SpeedPage } from "./pages/SpeedPage";
 import { StatsPage } from "./pages/StatsPage";
@@ -120,6 +121,8 @@ export default function App() {
             </Protected>
           }
         />
+        {/* Public read-only share links (plan §12): valid logged out or in. */}
+        <Route path="/share/:token" element={<SharedViewPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>

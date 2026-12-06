@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { fetchStatsSummary, type StatsSummaryOut } from "../api/collection";
+import { SharePanel } from "../components/SharePanel";
 
 function formatHours(totalSeconds: number): string {
   const hours = totalSeconds / 3600;
@@ -14,6 +15,7 @@ function formatHours(totalSeconds: number): string {
 export function StatsPage() {
   const [summary, setSummary] = useState<StatsSummaryOut | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     void fetchStatsSummary()
@@ -31,9 +33,19 @@ export function StatsPage() {
       <div className="page-head">
         <h1>Stats</h1>
         <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-expanded={sharing}
+            onClick={() => setSharing((open) => !open)}
+          >
+            Share
+          </button>
           <Link to="/" className="btn btn-secondary">Collection</Link>
         </div>
       </div>
+
+      {sharing ? <SharePanel kind="stats" /> : null}
 
       <div className="stats-cards">
         <div className="card stat-card">

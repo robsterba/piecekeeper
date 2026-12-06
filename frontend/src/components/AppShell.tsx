@@ -29,7 +29,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Log out
               </button>
             </>
-          ) : null}
+          ) : (
+            <Link to="/login">Log in</Link>
+          )}
           <ThemeToggle />
         </div>
       </header>

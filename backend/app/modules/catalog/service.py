@@ -6,14 +6,16 @@ puzzle has one catalog row regardless of who scans or types it in.
 
 import uuid
 from dataclasses import dataclass
-from typing import Literal
+from datetime import UTC, datetime
+from typing import Literal, NamedTuple
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.catalog.models import BarcodeLookup, Puzzle
+from app.modules.catalog.models import BarcodeLookup, CatalogFlag, Puzzle
 from app.modules.catalog.providers import LookupProvider
+from app.modules.workspace import service as workspace_service
 
 # Task names deferred to the worker (see catalog.tasks).
 ENRICH_TASK = "catalog.enrich_barcode"
@@ -183,3 +185,250 @@ async def _cache_lookup(session: AsyncSession, barcode: str, provider: str, *, f
     except IntegrityError:
         # Lost a concurrent enrich race for the same barcode: keep theirs.
         await session.rollback()
+
+
+# ---- Phase 4: community verification, moderation, dedupe (plan §12) ----------
+
+
+class CatalogStateError(Exception):
+    """A transition the current state does not allow (maps to 409)."""
+
+
+class ContributionRightsError(Exception):
+    """The caller may not perform this action on this entry (maps to 403)."""
+
+
+class DuplicateFlagError(Exception):
+    """The user already flagged this puzzle (maps to 409)."""
+
+
+class MergeTargetError(Exception):
+    """The merge request itself is invalid (maps to 400)."""
+
+
+class DuplicateGroup(NamedTuple):
+    """Puzzles that are probably the same physical puzzle (merge candidates)."""
+
+    brand: str
+    title: str
+    piece_count: int
+    puzzles: list[Puzzle]
+
+
+async def _is_contributor(session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID) -> bool:
+    """True if the user belongs to the workspace that contributed the entry.
+
+    Provider entries (workspace_id NULL) have no contributor, so anyone may
+    confirm them.
+    """
+    if puzzle.workspace_id is None:
+        return False
+    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    return puzzle.workspace_id in workspace_ids
+
+
+async def confirm_puzzle(session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID) -> Puzzle:
+    """Scan-to-confirm (plan §6 step 6): a second puzzler with the box in hand
+    verifies a community entry. A workspace never verifies its own
+    contribution, and a verified entry is immutable (flag it instead).
+    """
+    if puzzle.verified:
+        raise CatalogStateError("Puzzle is already verified")
+    if await _is_contributor(session, puzzle, user_id):
+        raise ContributionRightsError(
+            "You cannot verify your own contribution; another puzzler must confirm it"
+        )
+    puzzle.verified = True
+    puzzle.verified_at = datetime.now(UTC)
+    puzzle.verified_by_user_id = user_id
+    session.add(puzzle)
+    await session.commit()
+    await session.refresh(puzzle)
+    return puzzle
+
+
+async def correct_puzzle(
+    session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID, fields: dict[str, object]
+) -> Puzzle:
+    """Correct an unverified entry's details (plan §12 verification flow).
+
+    The contributor may fix their own entry (it stays unverified — self-edits
+    never verify). Anyone else's correction counts as a confirmation: they
+    have the box in hand, so the corrected entry becomes verified.
+    """
+    if puzzle.verified:
+        raise CatalogStateError("Puzzle is already verified; flag it for moderation instead")
+    if "brand" in fields and fields["brand"] is not None:
+        puzzle.brand = _normalize_text(str(fields["brand"]))
+    if "title" in fields and fields["title"] is not None:
+        puzzle.title = _normalize_text(str(fields["title"]))
+    if "piece_count" in fields and fields["piece_count"] is not None:
+        puzzle.piece_count = int(fields["piece_count"])  # type: ignore[call-overload]
+    if "artist" in fields:
+        puzzle.artist = _normalize_text(str(fields["artist"])) if fields["artist"] else None
+    if "dimensions" in fields:
+        puzzle.dimensions = str(fields["dimensions"]).strip() if fields["dimensions"] else None
+    if "image_url" in fields:
+        puzzle.image_url = str(fields["image_url"]).strip() if fields["image_url"] else None
+
+    if await _is_contributor(session, puzzle, user_id):
+        session.add(puzzle)
+        await session.commit()
+        await session.refresh(puzzle)
+        return puzzle
+    return await confirm_puzzle(session, puzzle, user_id)
+
+
+async def flag_puzzle(
+    session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID, reason: str
+) -> CatalogFlag:
+    """Flag a catalog entry for moderation (verified entries are immutable, so
+    wrong data is reported, not edited). One open flag per user per puzzle."""
+    flag = CatalogFlag(puzzle_id=puzzle.id, user_id=user_id, reason=reason.strip())
+    session.add(flag)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise DuplicateFlagError("You already flagged this puzzle") from None
+    await session.refresh(flag)
+    return flag
+
+
+async def list_flags(session: AsyncSession) -> list[tuple[CatalogFlag, Puzzle]]:
+    """All open flags with their puzzles, oldest first (superuser triage)."""
+    stmt = (
+        select(CatalogFlag, Puzzle)
+        .join(Puzzle, Puzzle.id == CatalogFlag.puzzle_id)
+        .order_by(CatalogFlag.created_at.asc())
+    )
+    return [(flag, puzzle) for flag, puzzle in (await session.execute(stmt)).all()]
+
+
+async def dismiss_flag(session: AsyncSession, flag_id: uuid.UUID) -> bool:
+    """Dismiss a moderation flag (superuser). False if it no longer exists."""
+    flag = await session.get(CatalogFlag, flag_id)
+    if flag is None:
+        return False
+    await session.delete(flag)
+    await session.commit()
+    return True
+
+
+async def duplicate_groups(session: AsyncSession) -> list[DuplicateGroup]:
+    """Merge candidates: puzzles sharing (brand, title, piece_count) case-
+    insensitively (plan §12 dedupe tooling). Barcodes cannot duplicate (the
+    unique partial index dedupes at rest), so text matches are the signal."""
+    brand_l = func.lower(Puzzle.brand).label("brand_l")
+    title_l = func.lower(Puzzle.title).label("title_l")
+    grouped = (
+        select(brand_l, title_l, Puzzle.piece_count)
+        .group_by(brand_l, title_l, Puzzle.piece_count)
+        .having(func.count() > 1)
+        .subquery()
+    )
+    stmt = (
+        select(Puzzle)
+        .join(
+            grouped,
+            and_(
+                func.lower(Puzzle.brand) == grouped.c.brand_l,
+                func.lower(Puzzle.title) == grouped.c.title_l,
+                Puzzle.piece_count == grouped.c.piece_count,
+            ),
+        )
+        .order_by(Puzzle.created_at.asc())
+    )
+    puzzles = list((await session.execute(stmt)).scalars().all())
+    by_key: dict[tuple[str, str, int], list[Puzzle]] = {}
+    for puzzle in puzzles:
+        key = (puzzle.brand.lower(), puzzle.title.lower(), puzzle.piece_count)
+        by_key.setdefault(key, []).append(puzzle)
+    return [
+        DuplicateGroup(puzzles[0].brand, puzzles[0].title, piece_count, group)
+        for (brand, title, piece_count), group in by_key.items()
+        if len(group) > 1
+        for puzzles in [group]
+    ]
+
+
+async def merge_puzzle(
+    session: AsyncSession, duplicate_id: uuid.UUID, target_id: uuid.UUID
+) -> Puzzle:
+    """Merge a duplicate catalog entry into a target (superuser tooling).
+
+    Module boundary exception (documented, like the stats aggregation): merge
+    maintenance re-points rows owned by the collection/completions/timers
+    tables by design; there is no service interface for reparenting.
+
+    Per duplicate item: if its workspace already owns the target puzzle, the
+    item's completions and timers move to that item and the duplicate item is
+    deleted; otherwise the item is re-pointed at the target. The duplicate's
+    barcode moves to the target if it lacks one; verification state is carried
+    over if the duplicate was verified and the target is not.
+    """
+    from sqlalchemy import update
+
+    from app.modules.collection.models import CollectionItem
+    from app.modules.completions.models import Completion
+    from app.modules.timers.models import Timer
+
+    if duplicate_id == target_id:
+        raise MergeTargetError("Cannot merge a puzzle into itself")
+    duplicate = await get_puzzle(session, duplicate_id)
+    target = await get_puzzle(session, target_id)
+    if duplicate is None or target is None:
+        raise LookupError("Puzzle not found")
+
+    target_items = {
+        item.workspace_id: item
+        for item in (
+            await session.execute(
+                select(CollectionItem).where(CollectionItem.puzzle_id == target.id)
+            )
+        ).scalars()
+    }
+    dup_items = (
+        (
+            await session.execute(
+                select(CollectionItem).where(CollectionItem.puzzle_id == duplicate.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for item in dup_items:
+        kept = target_items.get(item.workspace_id)
+        if kept is None:
+            item.puzzle_id = target.id
+            session.add(item)
+            continue
+        for model in (Completion, Timer):
+            await session.execute(
+                update(model).where(model.item_id == item.id).values(item_id=kept.id)
+            )
+        await session.delete(item)
+
+    # These models declare no ORM relationships, so the unit of work cannot
+    # dependency-sort a mixed flush: flush the item re-points/deletes first,
+    # then the puzzle delete (FK RESTRICT), then let the target take the
+    # duplicate's barcode only after that row is gone (unique index).
+    await session.flush()
+    dup_barcode = duplicate.barcode
+    was_verified = duplicate.verified
+    dup_verified_at = duplicate.verified_at
+    dup_verified_by = duplicate.verified_by_user_id
+    await session.delete(duplicate)
+    await session.flush()
+
+    if target.barcode is None and dup_barcode is not None:
+        target.barcode = dup_barcode
+    if was_verified and not target.verified:
+        target.verified = True
+        target.verified_at = dup_verified_at
+        target.verified_by_user_id = dup_verified_by
+
+    session.add(target)
+    await session.commit()
+    await session.refresh(target)
+    return target

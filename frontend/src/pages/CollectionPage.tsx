@@ -11,6 +11,7 @@ import {
 import { ApiError } from "../api/client";
 import { ActiveTimerCard } from "../components/ActiveTimerCard";
 import { ItemCard } from "../components/ItemCard";
+import { SharePanel } from "../components/SharePanel";
 import { flushQueue, getQueuedAdds } from "../offline/queue";
 
 const PAGE_SIZE = 24;
@@ -22,6 +23,7 @@ export function CollectionPage() {
   const [error, setError] = useState<string | null>(null);
   const [queuedCount, setQueuedCount] = useState(getQueuedAdds().length);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -88,6 +90,14 @@ export function CollectionPage() {
           <Link to="/stats" className="btn btn-secondary">
             Stats
           </Link>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-expanded={sharing}
+            onClick={() => setSharing((open) => !open)}
+          >
+            Share
+          </button>
           <button type="button" className="btn btn-secondary" onClick={() => void downloadExport("csv")}>
             Export CSV
           </button>
@@ -96,6 +106,8 @@ export function CollectionPage() {
           </Link>
         </div>
       </div>
+
+      {sharing ? <SharePanel kind="collection" /> : null}
 
       {queuedCount > 0 ? (
         <p className="banner banner-info" data-testid="queued-banner">

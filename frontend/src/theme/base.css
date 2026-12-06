@@ -308,6 +308,36 @@ main {
 }
 .completion-row:last-child { border-bottom: none; }
 .btn-small { padding: 4px 10px; font-size: 0.8rem; }
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+/* Sharing */
+.share-panel { margin-bottom: 16px; }
+.share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.share-link-row:last-child { border-bottom: none; }
+.share-link-row input { flex: 1; min-width: 200px; }
+.share-url { font-size: 0.85rem; color: var(--text-secondary); }
+.share-chip {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
 
 /* Pagination */
 .pagination {
@@ -537,3 +567,20 @@ main {
   border: 1px solid var(--border, #6096BA);
   font-size: 0.78rem;
 }
+
+/* Moderation (superuser catalog triage) */
+.moderation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.moderation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.moderation-row:last-child { border-bottom: none; }
+.moderation-group { margin-bottom: 12px; }

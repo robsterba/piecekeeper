@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class PuzzleCreate(BaseModel):
@@ -29,6 +30,12 @@ class PuzzleOut(BaseModel):
     image_url: str | None
     source: str
     verified: bool
+    # Phase 4 verification state: who confirmed a community entry and when.
+    verified_at: datetime | None
+    verified_by_user_id: uuid.UUID | None
+    # Contributor provenance (plan §14): which workspace added this entry.
+    # The scan UI uses it to know whether the user may confirm it.
+    workspace_id: uuid.UUID | None
 
 
 class LookupOut(BaseModel):
@@ -43,3 +50,58 @@ class LookupOut(BaseModel):
     puzzle: PuzzleOut | None = None
     source: Literal["catalog", "community", "provider"] | None = None
     confidence: float = Field(ge=0.0, le=1.0)
+
+
+class PuzzleCorrectIn(BaseModel):
+    """Correction fields for an unverified catalog entry (plan §12).
+
+    Barcode is deliberately absent: identity is a merge concern, not an edit.
+    """
+
+    brand: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    piece_count: int | None = Field(default=None, gt=0)
+    artist: str | None = Field(default=None, max_length=200)
+    dimensions: str | None = Field(default=None, max_length=100)
+    image_url: str | None = Field(default=None, max_length=1000)
+
+
+class FlagCreate(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_is_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("reason must not be blank")
+        return value
+
+
+class FlagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    puzzle_id: uuid.UUID
+    reason: str
+    created_at: datetime
+
+
+class FlagListOut(BaseModel):
+    """A moderation flag plus the entry it points at (superuser triage view)."""
+
+    flag: FlagOut
+    puzzle: PuzzleOut
+
+
+class DuplicateGroupOut(BaseModel):
+    """Merge candidates sharing (brand, title, piece_count) case-insensitively."""
+
+    brand: str
+    title: str
+    piece_count: int
+    puzzles: list[PuzzleOut]
+
+
+class MergeIn(BaseModel):
+    into: uuid.UUID

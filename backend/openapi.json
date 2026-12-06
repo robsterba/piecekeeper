@@ -321,6 +321,38 @@
         "title": "CompletionOut",
         "type": "object"
       },
+      "DuplicateGroupOut": {
+        "description": "Merge candidates sharing (brand, title, piece_count) case-insensitively.",
+        "properties": {
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "piece_count": {
+            "title": "Piece Count",
+            "type": "integer"
+          },
+          "puzzles": {
+            "items": {
+              "$ref": "#/components/schemas/PuzzleOut"
+            },
+            "title": "Puzzles",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "title",
+          "piece_count",
+          "puzzles"
+        ],
+        "title": "DuplicateGroupOut",
+        "type": "object"
+      },
       "ErrorModel": {
         "properties": {
           "detail": {
@@ -342,6 +374,69 @@
           "detail"
         ],
         "title": "ErrorModel",
+        "type": "object"
+      },
+      "FlagCreate": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "FlagCreate",
+        "type": "object"
+      },
+      "FlagListOut": {
+        "description": "A moderation flag plus the entry it points at (superuser triage view).",
+        "properties": {
+          "flag": {
+            "$ref": "#/components/schemas/FlagOut"
+          },
+          "puzzle": {
+            "$ref": "#/components/schemas/PuzzleOut"
+          }
+        },
+        "required": [
+          "flag",
+          "puzzle"
+        ],
+        "title": "FlagListOut",
+        "type": "object"
+      },
+      "FlagOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "puzzle_id": {
+            "format": "uuid",
+            "title": "Puzzle Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "puzzle_id",
+          "reason",
+          "created_at"
+        ],
+        "title": "FlagOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -796,6 +891,20 @@
         "title": "LookupOut",
         "type": "object"
       },
+      "MergeIn": {
+        "properties": {
+          "into": {
+            "format": "uuid",
+            "title": "Into",
+            "type": "string"
+          }
+        },
+        "required": [
+          "into"
+        ],
+        "title": "MergeIn",
+        "type": "object"
+      },
       "PhotoOut": {
         "description": "Photo metadata plus signed media URLs (plan \u00a78: signed-URL serving).",
         "properties": {
@@ -846,6 +955,87 @@
           "thumb_url"
         ],
         "title": "PhotoOut",
+        "type": "object"
+      },
+      "PuzzleCorrectIn": {
+        "description": "Correction fields for an unverified catalog entry (plan \u00a712).\n\nBarcode is deliberately absent: identity is a merge concern, not an edit.",
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "piece_count": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Count"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PuzzleCorrectIn",
         "type": "object"
       },
       "PuzzleCreate": {
@@ -995,6 +1185,42 @@
           "verified": {
             "title": "Verified",
             "type": "boolean"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "verified_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By User Id"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
           }
         },
         "required": [
@@ -1007,7 +1233,10 @@
           "dimensions",
           "image_url",
           "source",
-          "verified"
+          "verified",
+          "verified_at",
+          "verified_by_user_id",
+          "workspace_id"
         ],
         "title": "PuzzleOut",
         "type": "object"
@@ -1023,6 +1252,206 @@
           "refresh_token"
         ],
         "title": "RefreshRequest",
+        "type": "object"
+      },
+      "ShareCreate": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "collection",
+              "stats"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "kind"
+        ],
+        "title": "ShareCreate",
+        "type": "object"
+      },
+      "ShareOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "collection",
+              "stats"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "kind",
+          "workspace_id",
+          "workspace_name",
+          "created_at",
+          "revoked_at"
+        ],
+        "title": "ShareOut",
+        "type": "object"
+      },
+      "SharedCollectionOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SharedCollectionOut",
+        "type": "object"
+      },
+      "SharedItemOut": {
+        "description": "One collection entry as seen through a public share link.\n\nDeliberately excludes personal fields (notes, borrower, storage location,\nmissing pieces, difficulty): a shared collection shows what was puzzled,\nnot the household's private bookkeeping.",
+        "properties": {
+          "completions_count": {
+            "title": "Completions Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "puzzle": {
+            "$ref": "#/components/schemas/PuzzleOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "completions_count",
+          "created_at",
+          "puzzle"
+        ],
+        "title": "SharedItemOut",
+        "type": "object"
+      },
+      "SharedPayloadOut": {
+        "description": "Public share payload: kind decides which section is populated.",
+        "properties": {
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedCollectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "collection",
+              "stats"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedStatsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "workspace_name"
+        ],
+        "title": "SharedPayloadOut",
+        "type": "object"
+      },
+      "SharedStatsOut": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/StatsSummaryOut"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "SharedStatsOut",
         "type": "object"
       },
       "SpeedHistoryOut": {
@@ -1850,6 +2279,107 @@
         "summary": "Register:Register"
       }
     },
+    "/api/v1/catalog/duplicates": {
+      "get": {
+        "operationId": "list_duplicates_api_v1_catalog_duplicates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateGroupOut"
+                  },
+                  "title": "Response List Duplicates Api V1 Catalog Duplicates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Duplicate catalog entries (superuser merge tooling)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/flags": {
+      "get": {
+        "operationId": "list_flags_api_v1_catalog_flags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FlagListOut"
+                  },
+                  "title": "Response List Flags Api V1 Catalog Flags Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open moderation flags with their puzzles (superuser)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/flags/{flag_id}": {
+      "delete": {
+        "operationId": "dismiss_flag_api_v1_catalog_flags__flag_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flag_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Flag Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Dismiss a moderation flag (superuser)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/lookup": {
       "get": {
         "description": "Synchronous local lookup; a miss with providers configured defers the\nslow provider calls to the worker so the API stays fast (plan \u00a76).",
@@ -2029,6 +2559,227 @@
           }
         ],
         "summary": "Get one catalog puzzle",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "patch": {
+        "description": "Unverified entries only: the contributor's own edit stays unverified;\nanyone else's correction verifies the entry (they have the box in hand).\nVerified entries are immutable \u2014 flag them instead (409).",
+        "operationId": "correct_puzzle_api_v1_catalog_puzzles__puzzle_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PuzzleCorrectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuzzleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Correct an unverified catalog entry (contributor edit or confirm-on-correct)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/puzzles/{puzzle_id}/confirm": {
+      "post": {
+        "operationId": "confirm_puzzle_api_v1_catalog_puzzles__puzzle_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuzzleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Confirm a community entry from a scan (scan-to-verify, plan \u00a76)",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/puzzles/{puzzle_id}/flags": {
+      "post": {
+        "operationId": "flag_puzzle_api_v1_catalog_puzzles__puzzle_id__flags_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Flag a catalog entry for moderation",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/puzzles/{puzzle_id}/merge": {
+      "post": {
+        "operationId": "merge_puzzle_api_v1_catalog_puzzles__puzzle_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "puzzle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Puzzle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuzzleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Merge a duplicate catalog entry into another (superuser)",
         "tags": [
           "catalog"
         ]
@@ -2917,6 +3668,160 @@
         "summary": "Serve a photo variant by expiring signature (no bearer token needed)",
         "tags": [
           "completions"
+        ]
+      }
+    },
+    "/api/v1/share": {
+      "get": {
+        "operationId": "list_shares_api_v1_share_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShareOut"
+                  },
+                  "title": "Response List Shares Api V1 Share Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List share links for workspaces you own",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "operationId": "create_share_api_v1_share_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create a public read-only share link (owner only)",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/v1/share/{token}": {
+      "delete": {
+        "operationId": "revoke_share_api_v1_share__token__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke a share link (owner only)",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "get": {
+        "operationId": "get_share_api_v1_share__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPayloadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Public read-only share payload (no auth; unknown or revoked links 404)",
+        "tags": [
+          "sharing"
         ]
       }
     },

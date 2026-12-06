@@ -10,6 +10,15 @@ import type { LookupOut } from "../src/api/catalog";
 
 vi.mock("../src/api/catalog", () => ({
   lookupBarcode: vi.fn(),
+  confirmPuzzle: vi.fn(),
+  correctPuzzle: vi.fn(),
+  flagPuzzle: vi.fn(),
+}));
+
+vi.mock("../src/api/workspaces", () => ({
+  listWorkspaces: vi.fn().mockResolvedValue([
+    { id: "ws-1", name: "Home", is_personal: true, created_at: "2025-12-01T10:00:00Z", role: "owner", member_count: 1 },
+  ]),
 }));
 
 vi.mock("../src/api/collection", async (importOriginal) => {
@@ -48,6 +57,9 @@ const foundLookup: LookupOut = {
     image_url: null,
     source: "user",
     verified: false,
+    verified_at: null,
+    verified_by_user_id: null,
+    workspace_id: null,
   },
 };
 
