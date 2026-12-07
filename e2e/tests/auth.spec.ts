@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, type APIRequestContext, test } from "@playwright/test";
 
 // Phase 0 acceptance: compose up gives a running app with login; both themes
@@ -5,6 +7,15 @@ import { expect, type APIRequestContext, test } from "@playwright/test";
 //
 // Tests arrange state via the API (Playwright `request`) and drive the UI for
 // what is under test, so each project can run standalone and in any order.
+
+// The repo-root VERSION file is the single source of truth for the app
+// version (the image bakes it in and the API serves it to the badge), so the
+// badge is asserted against the file — a hardcoded string would go stale on
+// every release bump.
+const APP_VERSION = readFileSync(
+  fileURLToPath(new URL("../../VERSION", import.meta.url)),
+  "utf-8",
+).trim();
 
 const ADMIN_EMAIL = "e2e-admin@example.com";
 const ADMIN_PASSWORD = "correct-horse-battery";
@@ -55,7 +66,7 @@ test("log in, switch themes, log out, log back in", async ({ page, request }) =>
   // Logged in: home page with the app header and version badge.
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await expect(page.locator(".app-title")).toHaveText("PieceKeeper");
-  await expect(page.locator(".version-badge")).toHaveText("v0.5.0");
+  await expect(page.locator(".version-badge")).toHaveText(`v${APP_VERSION}`);
 
   // Theme: starts light (fresh profile), toggle flips to the preferred dark
   // variant and persists across reloads (spec §10).
@@ -90,7 +101,11 @@ test("register with an invite token, then log in again after logout", async ({
   request,
 }) => {
   const inviteToken = await mintInvite(request);
-  const email = `e2e-${test.info().project.name}@example.com`;
+  // Unique per run, project, and retry attempt: the compose DB outlives a
+  // test invocation, so a fixed email would collide with the previous run
+  // ("already exists"), and a retried run must not collide with its own
+  // failed attempt either.
+  const email = `e2e-${test.info().project.name}-${Date.now()}${test.info().retry}@example.com`;
 
   await page.goto("/register");
   await page.getByLabel("Email").fill(email);
@@ -100,7 +115,7 @@ test("register with an invite token, then log in again after logout", async ({
 
   // Registration logs the new user in and lands on home.
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
-  await expect(page.locator(".version-badge")).toHaveText("v0.5.0");
+  await expect(page.locator(".version-badge")).toHaveText(`v${APP_VERSION}`);
 
   // Theme toggle works for the new user too.
   await page.getByTestId("theme-toggle").click();
