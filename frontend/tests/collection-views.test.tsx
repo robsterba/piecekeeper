@@ -155,10 +155,14 @@ describe("CollectionPage view toggle", () => {
 
   it("opens in the list view when that was the last choice", async () => {
     window.localStorage.setItem("piecekeeper-collection-view", "list");
-    vi.mocked(listItems).mockResolvedValue({
-      items: [makeItem({}, { image_url: "https://example.com/box.jpg" })],
-      total: 1,
-    });
+    vi.mocked(listItems).mockImplementation(async (params) =>
+      params && params.status === "lent_out"
+        ? { items: [], total: 0 } // the loans summary has its own query
+        : {
+            items: [makeItem({}, { image_url: "https://example.com/box.jpg" })],
+            total: 1,
+          },
+    );
     renderPage();
 
     await screen.findByText("Blossom Bounty");

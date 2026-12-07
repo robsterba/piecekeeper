@@ -666,3 +666,48 @@ main {
   vertical-align: middle;
   margin-right: 8px;
 }
+
+/* Table view (v0.5.0): dense sortable rows. Narrow screens scroll and drop
+ * the Added/Lent-to columns instead of squishing the title. */
+.collection-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.collection-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+.collection-table th,
+.collection-table td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.collection-table tbody tr:last-child td { border-bottom: none; }
+.collection-table th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+.table-sort {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.collection-table tbody tr:hover { background: var(--bg-surface-alt); }
+@media (max-width: 480px) {
+  .collection-table .col-added,
+  .collection-table .col-borrower { display: none; }
+}

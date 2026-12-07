@@ -136,16 +136,20 @@ describe("ItemCard", () => {
 
 describe("CollectionPage", () => {
   it("renders items from the API", async () => {
-    vi.mocked(listItems).mockResolvedValue({
-      items: [
-        makeItem(),
-        makeItem(
-          { id: "item-2", status: "completed", completions_count: 1 },
-          { id: "puzzle-2", title: "Winter Scene" },
-        ),
-      ],
-      total: 2,
-    });
+    vi.mocked(listItems).mockImplementation(async (params) =>
+      params && params.status === "lent_out"
+        ? { items: [], total: 0 } // the loans summary has its own query
+        : {
+            items: [
+              makeItem(),
+              makeItem(
+                { id: "item-2", status: "completed", completions_count: 1 },
+                { id: "puzzle-2", title: "Winter Scene" },
+              ),
+            ],
+            total: 2,
+          },
+    );
     renderPage(<CollectionPage />);
     expect(await screen.findByText("Blossom Bounty")).toBeVisible();
     expect(screen.getByText("Winter Scene")).toBeVisible();

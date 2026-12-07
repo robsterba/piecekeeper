@@ -55,7 +55,7 @@ test("log in, switch themes, log out, log back in", async ({ page, request }) =>
   // Logged in: home page with the app header and version badge.
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
   await expect(page.locator(".app-title")).toHaveText("PieceKeeper");
-  await expect(page.locator(".version-badge")).toHaveText("v0.4.1");
+  await expect(page.locator(".version-badge")).toHaveText("v0.5.0");
 
   // Theme: starts light (fresh profile), toggle flips to the preferred dark
   // variant and persists across reloads (spec §10).
@@ -100,7 +100,7 @@ test("register with an invite token, then log in again after logout", async ({
 
   // Registration logs the new user in and lands on home.
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
-  await expect(page.locator(".version-badge")).toHaveText("v0.4.1");
+  await expect(page.locator(".version-badge")).toHaveText("v0.5.0");
 
   // Theme toggle works for the new user too.
   await page.getByTestId("theme-toggle").click();

@@ -117,6 +117,18 @@ export function formatDuration(totalSeconds: number): string {
   return `${hours}h ${minutes}m`;
 }
 
+/** "out for 3 weeks" style display for a lent-out item (v0.5.0 loans).
+ * Days under a week stay in days; anything longer reads in weeks. */
+export function loanDurationOut(lentOutAt: string): string {
+  const days = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(lentOutAt).getTime()) / 86_400_000),
+  );
+  if (days < 7) return `out for ${days} day${days === 1 ? "" : "s"}`;
+  const weeks = Math.floor(days / 7);
+  return `out for ${weeks} week${weeks === 1 ? "" : "s"}`;
+}
+
 /** Import a CSV into the personal workspace (v0.4.0). Row errors come back
  * in the report instead of failing the request; file-level problems (bad
  * encoding, missing columns) reject with an ApiError. */

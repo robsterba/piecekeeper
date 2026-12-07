@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import type { CollectionItemOut } from "../api/collection";
+import { loanDurationOut, type CollectionItemOut } from "../api/collection";
 import { PuzzleImage } from "./PuzzleImage";
 import { StatusBadge } from "./StatusBadge";
 
@@ -25,7 +25,12 @@ export function ItemCard({
         <span>{puzzle.brand}</span>
         <span>{puzzle.piece_count.toLocaleString()} pieces</span>
       </div>
-      {item.borrower ? <div className="item-card-meta">Lent to {item.borrower}</div> : null}
+      {item.borrower ? (
+        <div className="item-card-meta">
+          Lent to {item.borrower}
+          {item.lent_out_at ? ` — ${loanDurationOut(item.lent_out_at)}` : ""}
+        </div>
+      ) : null}
       {item.completions_count > 0 ? (
         <div className="item-card-meta muted">
           Solved {item.completions_count} time{item.completions_count === 1 ? "" : "s"}

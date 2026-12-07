@@ -18,6 +18,7 @@ import {
 } from "../api/collection";
 import { CompletionPhotos } from "../components/CompletionPhotos";
 import { PuzzleEditForm } from "../components/PuzzleEditForm";
+import { PuzzleImage } from "../components/PuzzleImage";
 import { StatusBadge } from "../components/StatusBadge";
 
 export function ItemDetailPage() {
@@ -147,6 +148,7 @@ export function ItemDetailPage() {
       </div>
 
       <div className="card form-stack">
+        <PuzzleImage puzzle={item.puzzle} />
         <div className="detail-grid">
           <div><span className="muted">Brand</span><span>{item.puzzle.brand}</span></div>
           <div><span className="muted">Pieces</span><span>{item.puzzle.piece_count.toLocaleString()}</span></div>

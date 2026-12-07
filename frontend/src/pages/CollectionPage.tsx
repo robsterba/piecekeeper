@@ -12,6 +12,8 @@ import { ApiError } from "../api/client";
 import { ActiveTimerCard } from "../components/ActiveTimerCard";
 import { ImportPanel } from "../components/ImportPanel";
 import { ItemCard } from "../components/ItemCard";
+import { ItemsTable, type CollectionSort } from "../components/ItemsTable";
+import { LoansSummary } from "../components/LoansSummary";
 import { SharePanel } from "../components/SharePanel";
 import { flushQueue, getQueuedAdds } from "../offline/queue";
 
@@ -30,18 +32,21 @@ export function CollectionPage() {
 
   // v0.3.0 views: image-forward grid (default) or compact list; the choice
   // persists so the collection always opens the way it was left.
-  const [view, setView] = useState<"grid" | "list">(() =>
-    window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
-  );
+  const [view, setView] = useState<"grid" | "list" | "table">(() => {
+    const saved = window.localStorage.getItem(VIEW_KEY);
+    return saved === "list" || saved === "table" ? saved : "grid";
+  });
 
   useEffect(() => {
     window.localStorage.setItem(VIEW_KEY, view);
   }, [view]);
 
+  const [loans, setLoans] = useState<CollectionItemOut[]>([]);
+
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [tag, setTag] = useState("");
-  const [sort, setSort] = useState("created_desc");
+  const [sort, setSort] = useState<CollectionSort>("created_desc");
   const [offset, setOffset] = useState(0);
 
   const load = useCallback(async () => {
@@ -68,6 +73,22 @@ export function CollectionPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Loans summary (v0.5.0): spans the whole collection regardless of the
+  // active filters/paging, so it gets its own small fetch.
+  useEffect(() => {
+    let cancelled = false;
+    listItems({ status: "lent_out", limit: 100 })
+      .then((page) => {
+        if (!cancelled) setLoans(page.items);
+      })
+      .catch(() => {
+        if (!cancelled) setLoans([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Offline adds (plan §12): flush on mount and whenever the browser
   // reports connectivity; the banner shows what is still waiting.
@@ -139,6 +160,7 @@ export function CollectionPage() {
       ) : null}
 
       <ActiveTimerCard />
+      <LoansSummary items={loans} />
       {notice ? (
         <p className="banner banner-ok" role="status">
           {notice}
@@ -161,8 +183,13 @@ export function CollectionPage() {
             </option>
           ))}
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort order">
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as CollectionSort)}
+          aria-label="Sort order"
+        >
           <option value="created_desc">Newest first</option>
+          <option value="created_asc">Oldest first</option>
           <option value="title_asc">Title A-Z</option>
           <option value="pieces_desc">Most pieces</option>
           <option value="pieces_asc">Fewest pieces</option>
@@ -191,6 +218,14 @@ export function CollectionPage() {
           >
             List
           </button>
+          <button
+            type="button"
+            className={`btn btn-secondary btn-small${view === "table" ? " active" : ""}`}
+            aria-pressed={view === "table"}
+            onClick={() => setView("table")}
+          >
+            Table
+          </button>
         </div>
       </div>
 
@@ -212,11 +247,15 @@ export function CollectionPage() {
         </div>
       ) : null}
 
-      <div className={`collection-grid view-${view}`}>
-        {items.map((item) => (
-          <ItemCard key={item.id} item={item} variant={view} />
-        ))}
-      </div>
+      {view === "table" ? (
+        <ItemsTable items={items} sort={sort} onSortChange={setSort} />
+      ) : (
+        <div className={`collection-grid view-${view}`}>
+          {items.map((item) => (
+            <ItemCard key={item.id} item={item} variant={view} />
+          ))}
+        </div>
+      )}
 
       {total > PAGE_SIZE ? (
         <div className="pagination">
