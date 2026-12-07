@@ -187,6 +187,30 @@ async def test_timer_lifecycle_state_machine(api, puzzler):
     assert (await _start(api, puzzler["tokens"], item["id"])).status_code == 201
 
 
+async def test_stop_can_tag_competition_session(api, puzzler):
+    """The finish form tags the session: competition solves log as
+    mode=competition so the speed dashboard can show them separately."""
+    item = await add_item(api, puzzler["tokens"])
+    timer = (await _start(api, puzzler["tokens"], item["id"])).json()
+    stopped = await api.post(
+        f"/api/v1/timers/{timer['id']}/stop",
+        headers=bearer(puzzler["tokens"]),
+        json={"mode": "competition"},
+    )
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["completion"]["mode"] == "competition"
+
+    # Timer sessions are speed or competition only — casual solves are logged
+    # through the completions endpoint, never the timer.
+    again = (await _start(api, puzzler["tokens"], item["id"])).json()
+    bad = await api.post(
+        f"/api/v1/timers/{again['id']}/stop",
+        headers=bearer(puzzler["tokens"]),
+        json={"mode": "casual"},
+    )
+    assert bad.status_code == 422
+
+
 async def test_active_seconds_accumulate_from_server_events(api, puzzler):
     """Two sittings across long pauses; stop computes the honest total."""
     # Anchor rewritten times well in the past so newly created events

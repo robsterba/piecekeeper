@@ -9,7 +9,7 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Log a past completion: date + rough duration (hours and minutes). */
+/** Log a past completion: date + optional rough duration (hours and minutes). */
 export function LogCompletionPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -35,16 +35,12 @@ export function LogCompletionPage() {
     event.preventDefault();
     if (!id) return;
     setError(null);
-    if (activeSeconds <= 0) {
-      setError("Enter the rough time it took — hours, minutes, or both.");
-      return;
-    }
     setSaving(true);
     try {
       await logCompletion({
         item_id: id,
         finished_at: date,
-        active_seconds: activeSeconds,
+        active_seconds: activeSeconds, // 0 = untimed
         mode,
         group_size: groupSize,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -94,7 +90,10 @@ export function LogCompletionPage() {
             />
           </label>
         </div>
-        <p className="muted">Active time: {formatDuration(activeSeconds)}</p>
+        <p className="muted">
+          Active time: {formatDuration(activeSeconds)}
+          {activeSeconds === 0 ? " — optional: leave blank if you did not track it" : ""}
+        </p>
         <div className="form-row">
           <label>
             Mode

@@ -2,7 +2,8 @@ import type { SpeedPointOut } from "../api/timers";
 
 /** Hand-rolled SVG scatter (plan §3: no chart library dependency):
  * x = piece count, y = pieces/min, so speeds across sizes are comparable
- * (plan §7). All theming flows through CSS variables (theme spec). */
+ * (plan §7). Competition points take the warning color so they stand out
+ * from plain speed runs. All theming flows through CSS variables (theme spec). */
 export function SpeedChart({ points }: { points: SpeedPointOut[] }) {
   const width = 640;
   const height = 320;
@@ -12,6 +13,8 @@ export function SpeedChart({ points }: { points: SpeedPointOut[] }) {
 
   const maxX = Math.max(...points.map((p) => p.piece_count), 1);
   const maxY = Math.max(...points.map((p) => p.pieces_per_minute), 1);
+  const hasCompetition = points.some((p) => p.mode === "competition");
+  const hasSpeed = points.some((p) => p.mode !== "competition");
 
   const x = (pieces: number) => pad.left + (pieces / maxX) * innerW;
   const y = (ppm: number) => pad.top + innerH - (ppm / maxY) * innerH;
@@ -19,6 +22,17 @@ export function SpeedChart({ points }: { points: SpeedPointOut[] }) {
 
   return (
     <div className="speed-chart-wrap">
+      {hasCompetition && hasSpeed ? (
+        <p className="speed-legend">
+          <span className="speed-legend-item">
+            <span className="speed-legend-dot" aria-hidden="true" /> Speed runs
+          </span>
+          <span className="speed-legend-item">
+            <span className="speed-legend-dot speed-legend-dot-competition" aria-hidden="true" />
+            Competitions
+          </span>
+        </p>
+      ) : null}
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
@@ -56,7 +70,7 @@ export function SpeedChart({ points }: { points: SpeedPointOut[] }) {
         {points.map((p) => (
           <circle
             key={p.completion_id}
-            className="chart-point"
+            className={`chart-point${p.mode === "competition" ? " chart-point-competition" : ""}`}
             cx={x(p.piece_count)}
             cy={y(p.pieces_per_minute)}
             r={5}

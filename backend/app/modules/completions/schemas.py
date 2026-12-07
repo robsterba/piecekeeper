@@ -10,7 +10,11 @@ CompletionMode = Literal["casual", "speed", "competition"]
 class CompletionCreate(BaseModel):
     item_id: uuid.UUID
     finished_at: date
-    active_seconds: int = Field(ge=0, description="Pause-aware solve time in seconds")
+    active_seconds: int = Field(
+        default=0,
+        ge=0,
+        description="Pause-aware solve time in seconds; omit or send 0 for an untimed completion",
+    )
     mode: CompletionMode = "casual"
     group_size: int = Field(default=1, ge=1, le=100)
     notes: str | None = None

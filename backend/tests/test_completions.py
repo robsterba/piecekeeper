@@ -48,6 +48,21 @@ async def test_untimed_completion_has_zero_rate(api, solver):
     assert completion["pieces_per_minute"] == 0.0
 
 
+async def test_completion_without_time_is_untimed(api, solver):
+    """Time is optional: omitting active_seconds logs an untimed completion."""
+    item = await add_item(api, solver["tokens"], puzzle=_puzzle(uuid.uuid4().hex[:6]))
+    response = await api.post(
+        "/api/v1/completions",
+        headers=bearer(solver["tokens"]),
+        json={"item_id": item["id"], "finished_at": "2025-12-01"},
+    )
+    assert response.status_code == 201, response.text
+    completion = response.json()
+    assert completion["active_seconds"] == 0
+    assert completion["pieces_per_minute"] == 0.0
+    assert completion["mode"] == "casual"
+
+
 async def test_list_completions_and_filter_by_item(api, solver):
     marker = uuid.uuid4().hex[:6]
     first = await add_item(api, solver["tokens"], puzzle=_puzzle(f"{marker}a"))

@@ -11,6 +11,7 @@ import {
   resumeTimer,
   startTimer,
   stopTimer,
+  type TimerStop,
 } from "../api/timers";
 import { useActiveTimer } from "../timers/useActiveTimer";
 
@@ -28,6 +29,7 @@ export function TimerPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [sessionMode, setSessionMode] = useState<TimerStop["mode"]>("speed");
   const [groupSize, setGroupSize] = useState(1);
   const [notes, setNotes] = useState("");
   const [finished, setFinished] = useState<FinishedSolve | null>(null);
@@ -114,6 +116,7 @@ export function TimerPage() {
     run(async () => {
       const current = timer!;
       const result = await stopTimer(current.id, {
+        mode: sessionMode,
         group_size: groupSize,
         notes: notes.trim() || undefined,
       });
@@ -121,6 +124,7 @@ export function TimerPage() {
       setFinishing(false);
       setNotes("");
       setGroupSize(1);
+      setSessionMode("speed");
       setFinished({
         title: current.item_title,
         activeSeconds: result.completion.active_seconds,
@@ -223,6 +227,16 @@ export function TimerPage() {
                 void onStop();
               }}
             >
+              <label>
+                Session type
+                <select
+                  value={sessionMode}
+                  onChange={(event) => setSessionMode(event.target.value as TimerStop["mode"])}
+                >
+                  <option value="speed">Speed run</option>
+                  <option value="competition">Competition</option>
+                </select>
+              </label>
               <label>
                 Who solved it?
                 <select

@@ -6,6 +6,7 @@ as pure functions so it is unit-testable without a database.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import date
 from typing import NamedTuple
 
@@ -14,11 +15,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.catalog.models import Puzzle
 from app.modules.collection.models import CollectionItem
-from app.modules.completions.models import MODE_SPEED, Completion, Photo
+from app.modules.completions.models import (
+    MODE_COMPETITION,
+    MODE_SPEED,
+    Completion,
+    Photo,
+)
 from app.modules.completions.service import photo_out, pieces_per_minute
 from app.modules.stats.schemas import (
     BucketOut,
     SpeedHistoryOut,
+    SpeedMode,
     SpeedPointOut,
     SpeedRecordOut,
     SpeedStatsOut,
@@ -89,12 +96,19 @@ async def summary_for_workspaces(
         return zero
 
     bucket_expr = _bucket_case()
+    # Untimed completions (active_seconds = 0) count toward completions and
+    # pieces assembled, but their pieces must not deflate pieces/min — the
+    # rate is computed over timed completions only.
     stmt = (
         select(
             bucket_expr.label("bucket"),
             func.count().label("completions"),
             func.coalesce(func.sum(Completion.active_seconds), 0).label("seconds"),
             func.coalesce(func.sum(Puzzle.piece_count), 0).label("pieces"),
+            func.coalesce(
+                func.sum(case((Completion.active_seconds > 0, Puzzle.piece_count), else_=0)),
+                0,
+            ).label("timed_pieces"),
         )
         .join(CollectionItem, CollectionItem.id == Completion.item_id)
         .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
@@ -107,23 +121,25 @@ async def summary_for_workspaces(
     total_completions = 0
     total_seconds = 0
     total_pieces = 0
-    for bucket, completions, seconds, pieces in rows:
+    total_timed_pieces = 0
+    for bucket, completions, seconds, pieces, timed_pieces in rows:
         total_completions += completions
         total_seconds += seconds
         total_pieces += pieces
+        total_timed_pieces += timed_pieces
         by_bucket[bucket] = BucketOut(
             label=bucket,
             completions=completions,
             total_active_seconds=seconds,
             total_pieces=pieces,
-            pieces_per_minute=pieces_per_minute(seconds, pieces),
+            pieces_per_minute=pieces_per_minute(seconds, timed_pieces),
         )
 
     return StatsSummaryOut(
         completions=total_completions,
         total_active_seconds=total_seconds,
         total_pieces=total_pieces,
-        pieces_per_minute=pieces_per_minute(total_seconds, total_pieces),
+        pieces_per_minute=pieces_per_minute(total_seconds, total_timed_pieces),
         by_bucket=[
             by_bucket.get(
                 label,
@@ -144,6 +160,22 @@ async def summary_for_workspaces(
 
 SPEED_HISTORY_LIMIT = 50
 
+# Modes the speed dashboard can aggregate over. Casual completions are never
+# included: the dashboard exists so casual solves cannot skew competitive stats.
+SPEED_MODES: tuple[str, ...] = (MODE_SPEED, MODE_COMPETITION)
+
+
+def parse_speed_modes(modes: str) -> tuple[str, ...]:
+    """Parse the ``?modes=`` filter: a comma-separated subset of SPEED_MODES.
+
+    Deduplicates while keeping first-seen order; raises ValueError for an
+    empty selection or any mode outside SPEED_MODES so the router can 422.
+    """
+    selected = tuple(dict.fromkeys(m.strip() for m in modes.split(",") if m.strip()))
+    if not selected or any(mode not in SPEED_MODES for mode in selected):
+        raise ValueError(f"modes must be a comma-separated subset of: {', '.join(SPEED_MODES)}")
+    return selected
+
 
 class SpeedRow(NamedTuple):
     """One speed completion as plain data (pure functions operate on these)."""
@@ -155,6 +187,7 @@ class SpeedRow(NamedTuple):
     finished_at: date
     group_size: int
     notes: str | None
+    mode: SpeedMode
 
 
 def speed_records(rows: list[SpeedRow]) -> list[SpeedRecordOut]:
@@ -172,6 +205,7 @@ def speed_records(rows: list[SpeedRow]) -> list[SpeedRecordOut]:
             pieces_per_minute=rate,
             finished_at=row.finished_at,
             group_size=row.group_size,
+            mode=row.mode,
         )
         current = best.get(label)
         if current is None or record.pieces_per_minute > current.pieces_per_minute:
@@ -188,6 +222,7 @@ def speed_points(rows: list[SpeedRow]) -> list[SpeedPointOut]:
             piece_count=row.piece_count,
             pieces_per_minute=pieces_per_minute(row.active_seconds, row.piece_count),
             finished_at=row.finished_at,
+            mode=row.mode,
         )
         for row in rows
     ]
@@ -208,8 +243,18 @@ async def _first_photos(
     return {photo.completion_id: photo for photo in (await session.execute(stmt)).scalars()}
 
 
-async def speed_summary(session: AsyncSession, user_id: uuid.UUID) -> SpeedStatsOut:
-    """Speed-mode records, scatter points, and recent history (plan §7)."""
+async def speed_summary(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    modes: Sequence[str] = (MODE_SPEED,),
+) -> SpeedStatsOut:
+    """Speed-dashboard records, scatter points, and recent history.
+
+    Only timed completions in the selected modes (speed and/or competition)
+    are included: untimed entries have no rate to compare, and casual solves
+    never appear here so they cannot skew competitive stats.
+    """
     workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
     if not workspace_ids:
         return SpeedStatsOut(records=[], points=[], history=[])
@@ -223,10 +268,15 @@ async def speed_summary(session: AsyncSession, user_id: uuid.UUID) -> SpeedStats
             Completion.finished_at,
             Completion.group_size,
             Completion.notes,
+            Completion.mode,
         )
         .join(CollectionItem, CollectionItem.id == Completion.item_id)
         .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
-        .where(CollectionItem.workspace_id.in_(workspace_ids), Completion.mode == MODE_SPEED)
+        .where(
+            CollectionItem.workspace_id.in_(workspace_ids),
+            Completion.mode.in_(tuple(modes)),
+            Completion.active_seconds > 0,
+        )
         .order_by(Completion.finished_at.desc(), Completion.created_at.desc())
     )
     rows = [SpeedRow(*row) for row in (await session.execute(stmt)).all()]
@@ -242,6 +292,7 @@ async def speed_summary(session: AsyncSession, user_id: uuid.UUID) -> SpeedStats
             pieces_per_minute=pieces_per_minute(row.active_seconds, row.piece_count),
             finished_at=row.finished_at,
             group_size=row.group_size,
+            mode=row.mode,
             notes=row.notes,
             thumb_url=photo_out(photos[row.completion_id]).thumb_url
             if row.completion_id in photos

@@ -539,7 +539,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Speed-solve records, scatter points, and recent history */
+        /**
+         * Speed-solve records, scatter points, and recent history
+         * @description Speed puzzling stats for the selected modes: competition results can be
+         *     viewed on their own, or aggregated with speed runs, without casual
+         *     completions skewing the numbers.
+         */
         get: operations["speed_stats_api_v1_stats_speed_get"];
         put?: never;
         post?: never;
@@ -660,7 +665,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stop the timer and log its speed-mode completion */
+        /** Stop the timer and log its completion (speed or competition) */
         post: operations["stop_timer_api_v1_timers__timer_id__stop_post"];
         delete?: never;
         options?: never;
@@ -856,7 +861,8 @@ export interface components {
         CompletionCreate: {
             /**
              * Active Seconds
-             * @description Pause-aware solve time in seconds
+             * @description Pause-aware solve time in seconds; omit or send 0 for an untimed completion
+             * @default 0
              */
             active_seconds: number;
             /**
@@ -1450,6 +1456,11 @@ export interface components {
             finished_at: string;
             /** Group Size */
             group_size: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "speed" | "competition";
             /** Notes */
             notes: string | null;
             /** Piece Count */
@@ -1476,6 +1487,11 @@ export interface components {
              * Format: date
              */
             finished_at: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "speed" | "competition";
             /** Piece Count */
             piece_count: number;
             /** Pieces Per Minute */
@@ -1508,6 +1524,11 @@ export interface components {
             group_size: number;
             /** Label */
             label: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "speed" | "competition";
             /** Piece Count */
             piece_count: number;
             /** Pieces Per Minute */
@@ -1596,13 +1617,23 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** TimerStop */
+        /**
+         * TimerStop
+         * @description Tag the session while stopping it: a competition solve is tracked
+         *     separately from plain speed runs on the speed dashboard.
+         */
         TimerStop: {
             /**
              * Group Size
              * @default 1
              */
             group_size: number;
+            /**
+             * Mode
+             * @default speed
+             * @enum {string}
+             */
+            mode: "speed" | "competition";
             /** Notes */
             notes?: string | null;
         };
@@ -2919,7 +2950,10 @@ export interface operations {
     };
     speed_stats_api_v1_stats_speed_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated subset of: speed, competition. Default: speed. Casual completions are never included. */
+                modes?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2933,6 +2967,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeedStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

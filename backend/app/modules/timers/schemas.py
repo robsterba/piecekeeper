@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,7 +26,14 @@ class TimerOut(BaseModel):
     created_at: datetime
 
 
+TimerMode = Literal["speed", "competition"]
+
+
 class TimerStop(BaseModel):
+    """Tag the session while stopping it: a competition solve is tracked
+    separately from plain speed runs on the speed dashboard."""
+
+    mode: TimerMode = "speed"
     group_size: int = Field(default=1, ge=1, le=100)
     notes: str | None = None
 

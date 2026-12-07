@@ -583,12 +583,51 @@ main {
 }
 .speed-record { display: grid; gap: 0.15rem; }
 .speed-record-bucket { font-size: 0.85rem; }
+/* Mode filter (style spec §5.2 chips): selected chip fills with accent. */
+.speed-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.chip-toggle {
+  cursor: pointer;
+  background: var(--bg-surface-alt);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.chip-toggle:hover { background: var(--accent-hover); color: var(--on-accent); }
+.chip-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent-border);
+}
 .speed-chart-wrap { width: 100%; }
 .speed-chart { width: 100%; height: auto; display: block; }
 .chart-grid { stroke: var(--border, #6096BA); stroke-width: 1; stroke-dasharray: 3 4; }
 .chart-axis { stroke: var(--border, #6096BA); stroke-width: 1.5; }
 .chart-label { fill: var(--text-primary); font-size: 12px; }
 .chart-point { fill: var(--accent); opacity: 0.85; }
+.chart-point-competition { fill: var(--warning); }
+.speed-legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.speed-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.speed-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.speed-legend-dot-competition { background: var(--warning); }
 
 .speed-history {
   list-style: none;

@@ -33,6 +33,13 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
   wishlist: "Wishlist",
 };
 
+/** Display labels for completion modes (casual vs competitive tagging). */
+export const MODE_LABELS: Record<string, string> = {
+  casual: "Casual",
+  speed: "Speed",
+  competition: "Competition",
+};
+
 export interface ListParams {
   q?: string;
   status?: string;

@@ -31,7 +31,10 @@ export async function resumeTimer(id: string): Promise<TimerOut> {
   return apiJson<TimerOut>(`/api/v1/timers/${id}/resume`, { method: "POST" });
 }
 
-export async function stopTimer(id: string, body: TimerStop = { group_size: 1 }): Promise<StoppedTimerOut> {
+export async function stopTimer(
+  id: string,
+  body: TimerStop = { mode: "speed", group_size: 1 },
+): Promise<StoppedTimerOut> {
   return apiJson<StoppedTimerOut>(`/api/v1/timers/${id}/stop`, jsonInit("POST", body));
 }
 
@@ -39,8 +42,11 @@ export async function discardTimer(id: string): Promise<void> {
   await apiJson<void>(`/api/v1/timers/${id}`, { method: "DELETE" });
 }
 
-export async function fetchSpeedStats(): Promise<SpeedStatsOut> {
-  return apiJson<SpeedStatsOut>("/api/v1/stats/speed");
+export async function fetchSpeedStats(modes: string = "speed"): Promise<SpeedStatsOut> {
+  /** `modes` selects what the dashboard aggregates: "speed", "competition",
+   * or both — casual completions are never part of the speed dashboard. */
+  const query = `/api/v1/stats/speed?modes=${encodeURIComponent(modes)}`;
+  return apiJson<SpeedStatsOut>(query);
 }
 
 /** "12:34" / "1:02:03" clock display for the live timer (plan §7 phone-first). */

@@ -28,7 +28,7 @@ from app.modules.timers.models import (
     Timer,
     TimerEvent,
 )
-from app.modules.timers.schemas import TimerOut
+from app.modules.timers.schemas import TimerMode, TimerOut
 
 ACTIVE_STATUSES = (TIMER_RUNNING, TIMER_PAUSED)
 
@@ -195,11 +195,14 @@ async def stop_timer(
     user_id: uuid.UUID,
     timer_id: uuid.UUID,
     *,
+    mode: TimerMode = MODE_SPEED,
     group_size: int = 1,
     notes: str | None = None,
 ) -> tuple[Timer, Completion, int]:
-    """Stop the timer and log its speed-mode completion (plan §7).
+    """Stop the timer and log its completion (plan §7).
 
+    The session is tagged speed or competition so the speed dashboard can
+    show competition stats on their own or aggregated with speed runs.
     Returns (timer, completion, piece_count). The completion is created
     through the completions service so validation, the event bus, and stats
     stay in one place; its commit carries the timer's finished state in the
@@ -227,7 +230,7 @@ async def stop_timer(
             item_id=timer.item_id,
             finished_at=datetime.now(UTC).date(),
             active_seconds=elapsed,
-            mode=MODE_SPEED,
+            mode=mode,
             group_size=group_size,
             notes=notes,
         ),

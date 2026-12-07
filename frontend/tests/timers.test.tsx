@@ -210,15 +210,38 @@ describe("TimerPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /Stop & log solve/i }));
 
     await waitFor(() =>
-      expect(stopTimer).toHaveBeenCalledWith("timer-1", { group_size: 2, notes: undefined }),
+      expect(stopTimer).toHaveBeenCalledWith("timer-1", {
+        mode: "speed",
+        group_size: 2,
+        notes: undefined,
+      }),
     );
     expect(await screen.findByTestId("timer-done")).toBeTruthy();
     expect(screen.getByText(/33\.33 pieces\/min/)).toBeTruthy();
   });
+
+  it("tags a competition session when the finish form says so", async () => {
+    vi.mocked(fetchActiveTimer).mockResolvedValue(makeTimer());
+    vi.mocked(stopTimer).mockResolvedValue(makeStopped({ mode: "competition" }));
+    renderPage(<TimerPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Finish" }));
+    await userEvent.selectOptions(screen.getByLabelText(/Session type/), "competition");
+    await userEvent.click(screen.getByRole("button", { name: /Stop & log solve/i }));
+
+    await waitFor(() =>
+      expect(stopTimer).toHaveBeenCalledWith("timer-1", {
+        mode: "competition",
+        group_size: 1,
+        notes: undefined,
+      }),
+    );
+    expect(await screen.findByTestId("timer-done")).toBeTruthy();
+  });
 });
 
 describe("SpeedChart", () => {
-  it("renders one point per speed completion", () => {
+  it("renders one point per speed completion, competitions in their own color", () => {
     const { container } = renderPage(
       <SpeedChart
         points={[
@@ -228,6 +251,7 @@ describe("SpeedChart", () => {
             piece_count: 500,
             pieces_per_minute: 50,
             finished_at: "2026-12-01",
+            mode: "speed",
           },
           {
             completion_id: "c2",
@@ -235,16 +259,20 @@ describe("SpeedChart", () => {
             piece_count: 2500,
             pieces_per_minute: 25,
             finished_at: "2026-12-02",
+            mode: "competition",
           },
         ]}
       />,
     );
     expect(container.querySelectorAll("circle.chart-point")).toHaveLength(2);
+    expect(container.querySelectorAll("circle.chart-point-competition")).toHaveLength(1);
+    // Both modes present: the legend explains the two colors.
+    expect(container.querySelector(".speed-legend")).toBeTruthy();
   });
 });
 
 describe("SpeedPage", () => {
-  it("renders records, chart, and history", async () => {
+  it("renders records, chart, and history for the aggregate view", async () => {
     const stats: SpeedStatsOut = {
       records: [
         {
@@ -256,6 +284,18 @@ describe("SpeedPage", () => {
           pieces_per_minute: 100.0,
           finished_at: "2026-12-01",
           group_size: 2,
+          mode: "speed",
+        },
+        {
+          label: "1000-1499",
+          completion_id: "c2",
+          title: "Comp One",
+          piece_count: 1000,
+          active_seconds: 600,
+          pieces_per_minute: 100.0,
+          finished_at: "2026-12-02",
+          group_size: 1,
+          mode: "competition",
         },
       ],
       points: [
@@ -265,6 +305,15 @@ describe("SpeedPage", () => {
           piece_count: 500,
           pieces_per_minute: 100.0,
           finished_at: "2026-12-01",
+          mode: "speed",
+        },
+        {
+          completion_id: "c2",
+          title: "Comp One",
+          piece_count: 1000,
+          pieces_per_minute: 100.0,
+          finished_at: "2026-12-02",
+          mode: "competition",
         },
       ],
       history: [
@@ -278,15 +327,46 @@ describe("SpeedPage", () => {
           group_size: 1,
           notes: "edge sorter",
           thumb_url: null,
+          mode: "speed",
+        },
+        {
+          completion_id: "c2",
+          title: "Comp One",
+          piece_count: 1000,
+          active_seconds: 600,
+          pieces_per_minute: 100.0,
+          finished_at: "2026-12-02",
+          group_size: 1,
+          notes: null,
+          thumb_url: null,
+          mode: "competition",
         },
       ],
     };
     vi.mocked(fetchSpeedStats).mockResolvedValue(stats);
     renderPage(<SpeedPage />);
 
+    // Aggregate is the default view: both competitive modes, tagged.
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition"));
     expect(await screen.findAllByText("Fast One")).toHaveLength(2); // record + history
-    expect(screen.getByText("100.0")).toBeTruthy();
+    expect(screen.getAllByText("Competition")).toHaveLength(2); // record + history chips
+    expect(screen.getAllByText("Speed")).toHaveLength(2); // record + history chips
+    expect(screen.getAllByText("100.0")).toHaveLength(2); // one per record card
     expect(screen.getByText("edge sorter")).toBeTruthy();
-    expect(screen.getByText("solo")).toBeTruthy();
+    expect(screen.getAllByText("solo")).toHaveLength(2); // one per history row
+  });
+
+  it("filters the dashboard by session type", async () => {
+    vi.mocked(fetchSpeedStats).mockResolvedValue({ records: [], points: [], history: [] });
+    renderPage(<SpeedPage />);
+
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition"));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Competitions" }));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("competition"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Speed runs" }));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed"));
+    expect(await screen.findByText(/No timed solves in this view yet/i)).toBeTruthy();
   });
 });

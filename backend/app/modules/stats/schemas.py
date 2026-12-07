@@ -1,7 +1,10 @@
 import uuid
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel
+
+SpeedMode = Literal["speed", "competition"]
 
 
 class BucketOut(BaseModel):
@@ -36,6 +39,7 @@ class SpeedRecordOut(BaseModel):
     pieces_per_minute: float
     finished_at: date
     group_size: int
+    mode: SpeedMode
 
 
 class SpeedPointOut(BaseModel):
@@ -46,6 +50,7 @@ class SpeedPointOut(BaseModel):
     piece_count: int
     pieces_per_minute: float
     finished_at: date
+    mode: SpeedMode
 
 
 class SpeedHistoryOut(BaseModel):
@@ -58,6 +63,7 @@ class SpeedHistoryOut(BaseModel):
     pieces_per_minute: float
     finished_at: date
     group_size: int
+    mode: SpeedMode
     notes: str | None
     thumb_url: str | None
 

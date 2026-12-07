@@ -95,7 +95,7 @@ async def resume_timer(
 @router.post(
     "/timers/{timer_id}/stop",
     response_model=StoppedTimerOut,
-    summary="Stop the timer and log its speed-mode completion",
+    summary="Stop the timer and log its completion (speed or competition)",
 )
 async def stop_timer(
     timer_id: uuid.UUID,
@@ -108,6 +108,7 @@ async def stop_timer(
             session,
             user.id,
             timer_id,
+            mode=body.mode,
             group_size=body.group_size,
             notes=body.notes,
         )

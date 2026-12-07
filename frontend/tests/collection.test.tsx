@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -9,8 +9,13 @@ import { StatusBadge } from "../src/components/StatusBadge";
 import { ItemCard } from "../src/components/ItemCard";
 import { CollectionPage } from "../src/pages/CollectionPage";
 import { AddItemPage } from "../src/pages/AddItemPage";
+import { LogCompletionPage } from "../src/pages/LogCompletionPage";
 import { StatsPage } from "../src/pages/StatsPage";
-import { formatDuration, type CollectionItemOut } from "../src/api/collection";
+import {
+  formatDuration,
+  type CollectionItemOut,
+  type CompletionOut,
+} from "../src/api/collection";
 import { ApiError } from "../src/api/client";
 
 vi.mock("../src/api/collection", async (importOriginal) => {
@@ -21,10 +26,12 @@ vi.mock("../src/api/collection", async (importOriginal) => {
     addItem: vi.fn(),
     fetchStatsSummary: vi.fn(),
     downloadExport: vi.fn(),
+    getItem: vi.fn(),
+    logCompletion: vi.fn(),
   };
 });
 
-import { addItem, fetchStatsSummary, listItems } from "../src/api/collection";
+import { addItem, fetchStatsSummary, getItem, listItems, logCompletion } from "../src/api/collection";
 
 function makeItem(
   overrides: Partial<CollectionItemOut> = {},
@@ -250,6 +257,70 @@ describe("AddItemPage", () => {
     await user.type(screen.getByLabelText(/^pieces \*/i), "100");
     await user.click(screen.getByRole("button", { name: /add to collection/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/BORROWER_REQUIRED/i);
+  });
+});
+
+describe("LogCompletionPage", () => {
+  function renderAtLogPage() {
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/items/item-1/log"]}>
+            <Routes>
+              <Route path="/items/:id/log" element={<LogCompletionPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+  }
+
+  function makeCompletion(): CompletionOut {
+    return {
+      id: "completion-1",
+      item_id: "item-1",
+      user_id: "user-1",
+      finished_at: "2025-12-01",
+      active_seconds: 0,
+      mode: "casual",
+      group_size: 1,
+      notes: null,
+      created_at: "2025-12-01T10:00:00Z",
+      piece_count: 1000,
+      pieces_per_minute: 0,
+    };
+  }
+
+  it("logs an untimed completion when no time is entered", async () => {
+    vi.mocked(getItem).mockResolvedValue(makeItem());
+    vi.mocked(logCompletion).mockResolvedValue(makeCompletion());
+    renderAtLogPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /log completion/i }));
+
+    await waitFor(() =>
+      expect(logCompletion).toHaveBeenCalledWith(
+        expect.objectContaining({ item_id: "item-1", active_seconds: 0, mode: "casual" }),
+      ),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends the entered time and mode", async () => {
+    vi.mocked(getItem).mockResolvedValue(makeItem());
+    vi.mocked(logCompletion).mockResolvedValue(makeCompletion());
+    renderAtLogPage();
+
+    await userEvent.type(await screen.findByLabelText(/^hours$/i), "1");
+    await userEvent.type(screen.getByLabelText(/^minutes$/i), "30");
+    await userEvent.selectOptions(screen.getByLabelText(/^mode$/i), "competition");
+    await userEvent.click(screen.getByRole("button", { name: /log completion/i }));
+
+    await waitFor(() =>
+      expect(logCompletion).toHaveBeenCalledWith(
+        expect.objectContaining({ active_seconds: 5400, mode: "competition" }),
+      ),
+    );
   });
 });
 

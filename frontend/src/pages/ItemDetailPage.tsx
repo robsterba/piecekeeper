@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../api/client";
 import {
   ITEM_STATUSES,
+  MODE_LABELS,
   STATUS_LABELS,
   deleteCompletion,
   deleteItem,
@@ -251,7 +252,7 @@ export function ItemDetailPage() {
         {completions.length === 0 ? (
           <p className="muted">
             No completions logged yet.{" "}
-            {completable ? "Solved it? Log the time — that is where the stats come from." : ""}
+            {completable ? "Solved it? Log a completion — the time is optional." : ""}
           </p>
         ) : (
           <ul className="completion-list">
@@ -262,7 +263,8 @@ export function ItemDetailPage() {
                   <span className="muted"> on {c.finished_at}</span>
                   <span className="muted">
                     {" "}
-                    · {c.pieces_per_minute} pieces/min · {c.mode}
+                    · {c.active_seconds > 0 ? `${c.pieces_per_minute} pieces/min · ` : ""}
+                    {MODE_LABELS[c.mode] ?? c.mode}
                     {c.group_size > 1 ? ` · group of ${c.group_size}` : ""}
                   </span>
                 </div>
