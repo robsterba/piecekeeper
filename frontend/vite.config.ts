@@ -35,7 +35,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,jpeg,woff2}"],
         navigateFallback: "index.html",
         // Never let an API path fall back to the SPA shell.
         navigateFallbackDenylist: [/^\/api\//],

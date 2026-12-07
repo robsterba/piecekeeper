@@ -15,6 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="app-header">
         <div className="header-left">
           <Link to="/" className="app-title">
+            <img src="/logo.jpeg" alt="" width="32" height="32" className="app-logo" />
             PieceKeeper
           </Link>
           <VersionBadge />

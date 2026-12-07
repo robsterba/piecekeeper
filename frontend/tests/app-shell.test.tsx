@@ -40,17 +40,27 @@ describe("app shell (spec §7)", () => {
       "fetch",
       vi.fn((input: RequestInfo | URL) =>
         input.toString() === "/api/version"
-          ? new Response(JSON.stringify({ version: "0.4.0" }), { status: 200 })
+          ? new Response(JSON.stringify({ version: "0.4.1" }), { status: 200 })
           : new Response("{}", { status: 404 }),
       ),
     );
 
     renderApp("/login");
 
-    const badge = await screen.findByText("v0.4.0");
+    const badge = await screen.findByText("v0.4.1");
     const headerLeft = badge.closest(".header-left");
     expect(headerLeft).not.toBeNull();
-    expect(headerLeft?.querySelector(".app-title")).not.toBeNull();
+    const title = headerLeft?.querySelector(".app-title");
+    expect(title).not.toBeNull();
+    // v0.4.1: the brand logo sits in the title link; empty alt keeps the
+    // link's accessible name as the wordmark text.
+    const logo = title?.querySelector("img.app-logo");
+    expect(logo).toHaveAttribute("src", "/logo.jpeg");
+    expect(logo).toHaveAttribute("alt", "");
+    expect(screen.getByRole("link", { name: "PieceKeeper" })).toHaveAttribute(
+      "href",
+      "/",
+    );
   });
 
   it("redirects unauthenticated users from / to the login page", async () => {

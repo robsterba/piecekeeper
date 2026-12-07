@@ -657,3 +657,12 @@ main {
 /* Catalog image edit (v0.4.0): small preview beside the upload button. */
 .image-edit-preview { width: 120px; }
 .image-edit-preview .item-card-image { border-radius: 8px; }
+
+/* Brand logo (v0.4.1): decorative next to the wordmark; alt is empty so the
+ * link's accessible name stays "PieceKeeper". */
+.app-logo {
+  border-radius: 6px;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
