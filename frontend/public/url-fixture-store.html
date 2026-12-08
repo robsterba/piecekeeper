@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+  E2E fixture store page (add-by-URL): a realistic product page with JSON-LD
+  Product + OpenGraph, served by the api container itself. The compose e2e
+  stack sets URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true so the lookup guard lets
+  the api fetch this page inside the compose network. Doubles as a manual
+  test target: paste http://<api-host>:<port>/url-fixture-store.html into
+  the add form to try the feature end to end.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>The Bookshop 1000 Piece Jigsaw Puzzle | Fixture Puzzle Co</title>
+  <meta property="og:title" content="The Bookshop 1000 Piece Jigsaw Puzzle" />
+  <meta property="og:image" content="/logo.jpeg" />
+  <meta property="og:site_name" content="Fixture Puzzle Co" />
+  <meta name="description" content="The Bookshop — 1000 pieces. Finished size 70 x 50 cm. Artwork by Aimee Stewart." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "name": "The Bookshop 1000 Piece Jigsaw Puzzle",
+    "brand": { "name": "Fixture Puzzles" },
+    "gtin": "4005556123456",
+    "sku": "FIX-1000-BS",
+    "description": "A cozy bookstore in bloom. Finished size 70 x 50 cm. Artwork by Aimee Stewart.",
+    "image": "/logo.jpeg"
+  }
+  </script>
+</head>
+<body>
+  <header><h1>Fixture Puzzle Co</h1></header>
+  <main>
+    <h2>The Bookshop 1000 Piece Jigsaw Puzzle</h2>
+    <p>1000 pieces of cozy bookstore bliss, from Fixture Puzzles.</p>
+    <p>Finished size 70 x 50 cm. Artwork by Aimee Stewart.</p>
+    <button>Add to cart</button>
+  </main>
+</body>
+</html>

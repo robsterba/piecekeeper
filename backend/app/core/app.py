@@ -75,6 +75,7 @@ def create_app() -> FastAPI:
     from app.modules.sharing.router import router as sharing_router
     from app.modules.stats.router import router as stats_router
     from app.modules.timers.router import router as timers_router
+    from app.modules.url_ingest.router import router as url_ingest_router
     from app.modules.workspace.router import router as workspace_router
 
     app.include_router(auth_router, prefix="/api/v1/auth")
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
     app.include_router(timers_router, prefix="/api/v1")
     app.include_router(sharing_router, prefix="/api/v1")
     app.include_router(recommendations_router, prefix="/api/v1")
+    app.include_router(url_ingest_router, prefix="/api/v1")
 
     _mount_spa(app)
     return app

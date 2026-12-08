@@ -16,6 +16,10 @@ community puzzle catalog.
 - Search, filter, and sort; card grid and table views
 - Loans: who borrowed what, and for how long
 - Box images and detail images; CSV import and export
+- Add by URL: paste a store product link and the add form prefills as an
+  unverified hint (JSON-LD → OpenGraph → heuristics, SSRF-guarded fetch);
+  a store-published EAN composes with the barcode pipeline like a scan,
+  and bot-walled marketplaces degrade gracefully to manual entry
 
 **Community catalog and scanning**
 - Scan a barcode (phone camera) to add a puzzle; lookup resolves
@@ -88,6 +92,7 @@ All knobs live in `.env` (see `.env.example` for the full annotated list):
 | `API_PORT` | `8000` | Host port for the api container |
 | `STORAGE_BACKEND` | `local` | `local` volume or `s3`/`minio` |
 | `LOOKUP_PROVIDERS` | `[]` | Barcode adapter names in priority order; none ship by default |
+| `URL_LOOKUP_ALLOW_PRIVATE_TARGETS` | `false` | e2e/CI only: lets add-by-URL fetches reach private/container addresses |
 | `RECOMMENDATION_LLM_URL` | empty | OpenAI-compatible chat endpoint; empty disables narratives |
 
 ## Repository layout

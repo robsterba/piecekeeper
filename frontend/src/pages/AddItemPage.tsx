@@ -9,6 +9,7 @@ import {
   type ItemCreate,
   type ItemStatus,
 } from "../api/collection";
+import { lookupUrl } from "../api/urlIngest";
 import { enqueueAdd, isNetworkError } from "../offline/queue";
 
 const EMPTY = {
@@ -28,6 +29,14 @@ const EMPTY = {
   borrower: "",
 };
 
+const URL_MISS_REASONS: Record<string, string> = {
+  timeout: "That page took too long to load.",
+  blocked: "That store blocked the request — big marketplaces often do.",
+  not_html: "That link is not a product page.",
+};
+
+type UrlState = "idle" | "fetching" | "found" | "miss";
+
 /** Add a puzzle: brand, title, and piece count carry the flow; the rest is optional. */
 export function AddItemPage() {
   const navigate = useNavigate();
@@ -41,8 +50,64 @@ export function AddItemPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Add-by-URL (build brief): paste a store link, prefill as an unverified
+  // hint. A miss is normal and never blocks manual entry.
+  const [storeUrl, setStoreUrl] = useState("");
+  const [urlState, setUrlState] = useState<UrlState>("idle");
+  const [urlBanner, setUrlBanner] = useState<{ kind: "ok" | "info"; text: string } | null>(
+    null,
+  );
+
   function set<K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function onFetchUrl() {
+    const url = storeUrl.trim();
+    if (!url || urlState === "fetching") return;
+    setUrlState("fetching");
+    setUrlBanner(null);
+    setError(null);
+    try {
+      const out = await lookupUrl(url);
+      if (out.status === "found") {
+        setForm((current) => ({
+          ...current,
+          brand: out.brand ?? current.brand,
+          title: out.title ?? current.title,
+          piece_count:
+            out.piece_count != null ? String(out.piece_count) : current.piece_count,
+          artist: out.artist ?? current.artist,
+          dimensions: out.dimensions ?? current.dimensions,
+          barcode: out.barcode ?? current.barcode,
+          image_url: out.image_url ?? current.image_url,
+          // Found it at a store: wishlist is the natural landing status.
+          status: "wishlist" as ItemStatus,
+        }));
+        setUrlState("found");
+        setUrlBanner({
+          kind: "ok",
+          text: out.catalog_match
+            ? `Matched a catalog entry: ${out.catalog_match.brand} — ${out.catalog_match.title}. Details prefilled — check and save.`
+            : `Details pulled from ${out.domain} — check them and save.`,
+        });
+      } else {
+        setUrlState("miss");
+        setUrlBanner({
+          kind: "info",
+          text: `${URL_MISS_REASONS[out.reason ?? ""] ?? "Could not read that page."} Add the puzzle manually below.`,
+        });
+      }
+    } catch (err) {
+      setUrlState("miss");
+      setUrlBanner({
+        kind: "info",
+        text:
+          err instanceof ApiError
+            ? err.detail
+            : "Could not read that page. Add the puzzle manually below.",
+      });
+    }
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -99,6 +164,45 @@ export function AddItemPage() {
         {error ? (
           <p className="form-error" role="alert">
             {error}
+          </p>
+        ) : null}
+
+        <label>
+          Paste a store link (optional)
+          <div className="form-row">
+            <input
+              type="url"
+              inputMode="url"
+              value={storeUrl}
+              onChange={(e) => setStoreUrl(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter fetches the link, never submits the add form.
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void onFetchUrl();
+                }
+              }}
+              placeholder="https://www.puzzlewarehouse.com/p/…"
+              data-testid="store-url"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void onFetchUrl()}
+              disabled={urlState === "fetching" || !storeUrl.trim()}
+              data-testid="fetch-url"
+            >
+              {urlState === "fetching" ? "Fetching…" : "Fetch details"}
+            </button>
+          </div>
+        </label>
+        {urlBanner ? (
+          <p
+            className={`banner ${urlBanner.kind === "ok" ? "banner-ok" : "banner-info"}`}
+            role="status"
+            data-testid="url-banner"
+          >
+            {urlBanner.text}
           </p>
         ) : null}
 

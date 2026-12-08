@@ -30,6 +30,10 @@ services:
       STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/media}
       MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-15728640}
       LOOKUP_PROVIDERS: ${LOOKUP_PROVIDERS:-[]}
+      # Add-by-URL lookups: e2e/CI stacks set this true so the guard lets the
+      # api fetch the fixture store page inside the compose network. Leave
+      # false everywhere else — it disables the SSRF private-address check.
+      URL_LOOKUP_ALLOW_PRIVATE_TARGETS: ${URL_LOOKUP_ALLOW_PRIVATE_TARGETS:-false}
     volumes:
       - media-data:/data/media
     ports:

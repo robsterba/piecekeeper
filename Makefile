@@ -42,7 +42,7 @@ logs:
 
 e2e:
 	docker compose down -v --remove-orphans
-	docker compose up -d --build --wait
+	URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true docker compose up -d --build --wait
 	cd e2e && npm install && npx playwright install chromium && npx playwright test
 
 # Cloud parity (plan §11/§12 Phase 5): boots the SAME image under the cloud
