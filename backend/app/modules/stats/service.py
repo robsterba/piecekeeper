@@ -66,16 +66,49 @@ def _bucket_case():
 
 
 async def summary(session: AsyncSession, user_id: uuid.UUID) -> StatsSummaryOut:
-    """Aggregate the user's completions overall and per piece-count bucket."""
+    """Aggregate the user's own completions overall and per piece-count bucket.
+
+    Household (v0.8.0): only completions attributed to this user, across all
+    their workspaces. A spouse's completions never appear here unless they
+    switched share_stats on (then they are viewed explicitly, not merged).
+    """
     workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
-    return await summary_for_workspaces(session, workspace_ids)
+    return await summary_for_workspaces(session, workspace_ids, completion_user_id=user_id)
+
+
+class StatsNotShared(Exception):
+    """The target member keeps their stats private (no shared workspace with
+    share_stats on). Maps to 403."""
+
+
+async def shared_summary(
+    session: AsyncSession, requester_id: uuid.UUID, target_id: uuid.UUID
+) -> StatsSummaryOut:
+    """View another member's stats: allowed only in workspaces where both are
+    members and the target's membership has share_stats on. The scope is the
+    target's completions *in those shared workspaces* — their personal
+    workspace stays out of view."""
+    workspace_ids = await workspace_service.shared_stats_workspace_ids(
+        session, requester_id, target_id
+    )
+    if not workspace_ids:
+        raise StatsNotShared()
+    return await summary_for_workspaces(session, workspace_ids, completion_user_id=target_id)
 
 
 async def summary_for_workspaces(
-    session: AsyncSession, workspace_ids: list[uuid.UUID]
+    session: AsyncSession,
+    workspace_ids: list[uuid.UUID],
+    *,
+    completion_user_id: uuid.UUID | None = None,
 ) -> StatsSummaryOut:
     """Aggregate completions for a set of workspaces (service interface used
-    by the sharing module for public stats share links)."""
+    by the sharing module for public stats share links).
+
+    ``completion_user_id`` scopes the aggregation to one member's rows: the
+    household privacy rule. Public stats links pass the link creator; a
+    NULL creator (account deleted, rows cascaded) has nothing left to scope.
+    """
     zero = StatsSummaryOut(
         completions=0,
         total_active_seconds=0,
@@ -113,8 +146,10 @@ async def summary_for_workspaces(
         .join(CollectionItem, CollectionItem.id == Completion.item_id)
         .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
         .where(CollectionItem.workspace_id.in_(workspace_ids))
-        .group_by(bucket_expr)
     )
+    if completion_user_id is not None:
+        stmt = stmt.where(Completion.user_id == completion_user_id)
+    stmt = stmt.group_by(bucket_expr)
     rows = (await session.execute(stmt)).all()
 
     by_bucket: dict[str, BucketOut] = {}
@@ -248,14 +283,20 @@ async def speed_summary(
     user_id: uuid.UUID,
     *,
     modes: Sequence[str] = (MODE_SPEED,),
+    workspace_ids: list[uuid.UUID] | None = None,
 ) -> SpeedStatsOut:
     """Speed-dashboard records, scatter points, and recent history.
 
     Only timed completions in the selected modes (speed and/or competition)
     are included: untimed entries have no rate to compare, and casual solves
     never appear here so they cannot skew competitive stats.
+
+    Household (v0.8.0): only completions attributed to this user. The
+    workspace_ids seam exists for the shared-member view, which passes the
+    workspaces where the target's share_stats is on.
     """
-    workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
+    if workspace_ids is None:
+        workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
     if not workspace_ids:
         return SpeedStatsOut(records=[], points=[], history=[])
 
@@ -274,6 +315,7 @@ async def speed_summary(
         .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
         .where(
             CollectionItem.workspace_id.in_(workspace_ids),
+            Completion.user_id == user_id,
             Completion.mode.in_(tuple(modes)),
             Completion.active_seconds > 0,
         )
@@ -302,3 +344,20 @@ async def speed_summary(
     ]
 
     return SpeedStatsOut(records=speed_records(rows), points=speed_points(rows), history=history)
+
+
+async def shared_speed_summary(
+    session: AsyncSession,
+    requester_id: uuid.UUID,
+    target_id: uuid.UUID,
+    *,
+    modes: Sequence[str] = (MODE_SPEED,),
+) -> SpeedStatsOut:
+    """View another member's speed stats: allowed only where both are members
+    and the target's share_stats is on (same rule as shared_summary)."""
+    workspace_ids = await workspace_service.shared_stats_workspace_ids(
+        session, requester_id, target_id
+    )
+    if not workspace_ids:
+        raise StatsNotShared()
+    return await speed_summary(session, target_id, modes=modes, workspace_ids=workspace_ids)

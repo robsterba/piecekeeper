@@ -51,6 +51,7 @@ function makeItem(
     updated_at: "2025-12-01T10:00:00Z",
     tags: [],
     completions_count: 0,
+    household: [],
     puzzle: {
       id: "puzzle-1",
       barcode: null,
@@ -115,9 +116,11 @@ describe("StatusBadge", () => {
 describe("ItemCard", () => {
   it("shows title, brand, piece count, and the status stripe class", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard item={makeItem()} />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByText("Blossom Bounty")).toBeVisible();
     expect(screen.getByText("Ravensburger")).toBeVisible();
@@ -130,11 +133,13 @@ describe("ItemCard", () => {
 
   it("shows the borrower and solve count when present", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({ status: "lent_out", borrower: "Sam", completions_count: 2 })}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByText("Lent to Sam")).toBeVisible();
     expect(screen.getByText("Solved 2 times")).toBeVisible();
@@ -280,6 +285,7 @@ describe("LogCompletionPage", () => {
       id: "completion-1",
       item_id: "item-1",
       user_id: "user-1",
+      user_display_name: "",
       finished_at: "2025-12-01",
       active_seconds: 0,
       mode: "casual",

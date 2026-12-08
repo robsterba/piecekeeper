@@ -18,6 +18,7 @@ import {
   type ItemStatus,
 } from "../api/collection";
 import { CompletionPhotos } from "../components/CompletionPhotos";
+import { CompletedBy } from "../components/CompletedBy";
 import { PuzzleEditForm } from "../components/PuzzleEditForm";
 import { PuzzleImage } from "../components/PuzzleImage";
 import { StatusBadge } from "../components/StatusBadge";
@@ -173,6 +174,10 @@ export function ItemDetailPage() {
           ) : null}
         </div>
 
+        {/* Household (v0.8.0): who of the household has finished this —
+            dates only, times stay per-member private. */}
+        <CompletedBy item={item} currentUserId={user?.id} />
+
         <label>
           Status
           <select
@@ -256,28 +261,42 @@ export function ItemDetailPage() {
           </p>
         ) : (
           <ul className="completion-list">
-            {completions.map((c) => (
-              <li key={c.id} className="completion-row">
-                <div>
-                  <strong>{formatDuration(c.active_seconds)}</strong>
-                  <span className="muted"> on {c.finished_at}</span>
-                  <span className="muted">
-                    {" "}
-                    · {c.active_seconds > 0 ? `${c.pieces_per_minute} pieces/min · ` : ""}
-                    {MODE_LABELS[c.mode] ?? c.mode}
-                    {c.group_size > 1 ? ` · group of ${c.group_size}` : ""}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-small"
-                  onClick={() => void onDeleteCompletion(c.id)}
-                >
-                  Delete
-                </button>
-                <CompletionPhotos completionId={c.id} />
-              </li>
-            ))}
+            {completions.map((c) => {
+              // The list mixes the viewer's rows with shared members' rows
+              // (visible only while that member's share_stats is on).
+              const mine = c.user_id === user?.id;
+              return (
+                <li key={c.id} className="completion-row">
+                  <div>
+                    {!mine && c.user_display_name ? (
+                      <>
+                        <span className="chip" data-testid="completion-member">
+                          {c.user_display_name}
+                        </span>{" "}
+                      </>
+                    ) : null}
+                    <strong>{formatDuration(c.active_seconds)}</strong>
+                    <span className="muted"> on {c.finished_at}</span>
+                    <span className="muted">
+                      {" "}
+                      · {c.active_seconds > 0 ? `${c.pieces_per_minute} pieces/min · ` : ""}
+                      {MODE_LABELS[c.mode] ?? c.mode}
+                      {c.group_size > 1 ? ` · group of ${c.group_size}` : ""}
+                    </span>
+                  </div>
+                  {mine ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-small"
+                      onClick={() => void onDeleteCompletion(c.id)}
+                    >
+                      Delete
+                    </button>
+                  ) : null}
+                  <CompletionPhotos completionId={c.id} />
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

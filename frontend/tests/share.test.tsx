@@ -29,6 +29,8 @@ const ownerWorkspace: WorkspaceOut = {
   id: "ws-1",
   name: "Home Collection",
   is_personal: true,
+  share_stats: false,
+  is_shared: false,
   created_at: "2025-12-01T10:00:00Z",
   role: "owner",
   member_count: 2,

@@ -127,7 +127,13 @@ async def get_shared_payload(session: AsyncSession, token: str) -> SharedPayload
             workspace_name=workspace.name,
             collection=collection,
         )
-    summary = await stats_service.summary_for_workspaces(session, [share.workspace_id])
+    # Household (v0.8.0): a public stats link exposes the link creator's
+    # completions only — a workspace aggregate would leak every member's
+    # data. A NULL creator (account deleted; rows cascaded) leaves nothing
+    # to scope, so the aggregate stays honest and empty of attributions.
+    summary = await stats_service.summary_for_workspaces(
+        session, [share.workspace_id], completion_user_id=share.created_by
+    )
     return SharedPayloadOut(
         kind="stats",
         workspace_name=workspace.name,

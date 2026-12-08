@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.catalog.schemas import PuzzleCreate, PuzzleOut
 from app.modules.collection.models import ITEM_STATUSES
+from app.modules.completions.schemas import MemberCompletionOut
 
 
 class ItemCreate(BaseModel):
@@ -67,6 +68,9 @@ class CollectionItemOut(BaseModel):
     tags: list[str] = []
     puzzle: PuzzleOut
     completions_count: int
+    # Household indicator (v0.8.0): which current members have completed this
+    # item and when — dates only, never times. Empty for fresh items.
+    household: list[MemberCompletionOut] = []
 
 
 class CollectionListOut(BaseModel):

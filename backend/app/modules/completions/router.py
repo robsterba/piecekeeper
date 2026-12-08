@@ -10,6 +10,7 @@ from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.completions import service
 from app.modules.completions.schemas import CompletionCreate, CompletionOut, PhotoOut
+from app.modules.workspace import service as workspace_service
 
 router = APIRouter(tags=["completions"])
 
@@ -34,7 +35,7 @@ async def log_completion(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Wishlist and traded-away items cannot have completions",
         ) from None
-    return _out(completion, piece_count)
+    return _out(completion, piece_count, workspace_service.member_label(user))
 
 
 @router.get(
@@ -48,7 +49,7 @@ async def list_completions(
     session: AsyncSession = Depends(get_session),
 ) -> list[CompletionOut]:
     rows = await service.list_completions(session, user.id, item_id=item_id)
-    return [_out(completion, puzzle.piece_count) for completion, puzzle in rows]
+    return [_out(completion, puzzle.piece_count, label) for completion, puzzle, label in rows]
 
 
 @router.delete(
@@ -68,11 +69,12 @@ async def delete_completion(
     return None
 
 
-def _out(completion, piece_count: int) -> CompletionOut:
+def _out(completion, piece_count: int, user_display_name: str = "") -> CompletionOut:
     return CompletionOut(
         id=completion.id,
         item_id=completion.item_id,
         user_id=completion.user_id,
+        user_display_name=user_display_name,
         finished_at=completion.finished_at,
         active_seconds=completion.active_seconds,
         mode=completion.mode,

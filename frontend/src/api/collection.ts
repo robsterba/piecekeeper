@@ -110,8 +110,10 @@ export async function deleteCompletion(id: string): Promise<void> {
   await apiJson<void>(`/api/v1/completions/${id}`, { method: "DELETE" });
 }
 
-export async function fetchStatsSummary(): Promise<StatsSummaryOut> {
-  return apiJson<StatsSummaryOut>("/api/v1/stats/summary");
+/** Own summary by default; a member's summary when they share stats. */
+export async function fetchStatsSummary(userId?: string): Promise<StatsSummaryOut> {
+  const query = userId ? `?user_id=${userId}` : "";
+  return apiJson<StatsSummaryOut>(`/api/v1/stats/summary${query}`);
 }
 
 /** "1h 45m" style display for pause-aware active seconds. */

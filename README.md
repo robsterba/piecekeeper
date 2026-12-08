@@ -46,6 +46,22 @@ community puzzle catalog.
   solves never appear in either view
 - Public read-only share links for the collection or the stats page
 
+**Households**
+- Share one collection: create a household in Settings and invite the people
+  you puzzle with — a single-use link works for brand-new accounts (register
+  with the token) and existing ones (accept in place)
+- Everyone logs their own completions against the shared shelf; times, stats,
+  speed data, and photos stay private to each member by default
+- The always-visible "Completed by You (Dec 1) · Sam (Dec 28)" indicator shows
+  who has finished what — dates only, never times
+- Done together? A completion logged with a group size of 2+ marks every
+  current household member as completed
+- Opt-in sharing: flip "Shares my stats" and your times and stats unlock for
+  the household (member chips on the stats and speed pages, labeled
+  completion rows); public stats links always expose only the link creator's
+  numbers
+- First name on the profile so members read as people, not email prefixes
+
 **Extras**
 - Ideas: ranked what-to-build-next from the wishlist and the shelf, with an
   optional LLM-written narrative (any OpenAI-compatible endpoint)
@@ -76,8 +92,9 @@ One Docker image, two roles:
   recommendation narratives, all through the Postgres-backed job queue
 
 Data is workspace-scoped: every user gets a personal workspace, and members
-of a shared workspace see its items and stats. Completions, photos, and
-timers are only reachable through the owning workspace.
+of a shared (household) workspace see its items. Completions, photos, and
+timers are per-user and private — a household shares the shelf, never the
+solve times, unless a member opts in to sharing.
 
 Media storage is swappable: a local volume by default, or any S3-compatible
 backend (`STORAGE_BACKEND=s3`/`minio`, e.g. SeaweedFS, Garage, R2).

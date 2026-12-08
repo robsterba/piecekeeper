@@ -51,6 +51,7 @@ function makeItem(
     updated_at: "2025-12-01T10:00:00Z",
     tags: [],
     completions_count: 0,
+    household: [],
     puzzle: {
       id: "puzzle-1",
       barcode: null,
@@ -93,7 +94,8 @@ beforeEach(() => {
 describe("ItemCard loan duration", () => {
   it("shows how long a lent-out puzzle has been gone", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({
             status: "lent_out",
@@ -101,18 +103,21 @@ describe("ItemCard loan duration", () => {
             lent_out_at: daysAgo(40),
           })}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByText(/Lent to Sam — out for 5 weeks/)).toBeVisible();
   });
 
   it("keeps recent loans in days", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({ status: "lent_out", borrower: "Sam", lent_out_at: daysAgo(3) })}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByText(/out for 3 days/)).toBeVisible();
   });
@@ -121,7 +126,8 @@ describe("ItemCard loan duration", () => {
 describe("LoansSummary", () => {
   it("lists loans with borrower, duration, and item links", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <LoansSummary
           items={[
             makeItem(
@@ -130,7 +136,8 @@ describe("LoansSummary", () => {
             ),
           ]}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByText(/Out on loan \(1\)/)).toBeVisible();
     const link = screen.getByRole("link", { name: "Bastion" });
@@ -140,9 +147,11 @@ describe("LoansSummary", () => {
 
   it("renders nothing when nothing is out", () => {
     const { container } = render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <LoansSummary items={[]} />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(container.querySelector(".card")).toBeNull();
   });
@@ -156,9 +165,11 @@ describe("ItemsTable", () => {
 
   it("renders dense rows with links, pieces, and badges", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemsTable items={items} sort="created_desc" onSortChange={() => undefined} />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByRole("link", { name: "Alpha" })).toHaveAttribute("href", "/items/a");
     expect(screen.getByText("2,000")).toBeVisible();
@@ -170,9 +181,11 @@ describe("ItemsTable", () => {
     const user = userEvent.setup();
     const onSortChange = vi.fn();
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemsTable items={items} sort="pieces_desc" onSortChange={onSortChange as (s: CollectionSort) => void} />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.getByRole("columnheader", { name: "Pieces ▼" })).toHaveAttribute(
       "aria-sort",

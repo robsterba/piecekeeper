@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext";
 import { AppShell } from "./components/AppShell";
 import { AddItemPage } from "./pages/AddItemPage";
 import { CollectionPage } from "./pages/CollectionPage";
+import { InviteLandingPage } from "./pages/InviteLandingPage";
 import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { LoginPage } from "./pages/LoginPage";
 import { LogCompletionPage } from "./pages/LogCompletionPage";
@@ -132,6 +133,10 @@ export default function App() {
         />
         {/* Public read-only share links (plan §12): valid logged out or in. */}
         <Route path="/share/:token" element={<SharedViewPage />} />
+        {/* Household invite links: the page itself routes logged-out
+            visitors to register (with the token) or login (with a return
+            trip), and logged-in users accept in place. */}
+        <Route path="/invite/:token" element={<InviteLandingPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>

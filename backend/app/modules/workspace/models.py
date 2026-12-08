@@ -52,6 +52,10 @@ class Membership(Base):
         ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[str] = mapped_column(String(16), nullable=False, default=ROLE_MEMBER)
+    # Household feature (v0.8.0): opt-in per membership — while true, this
+    # member's completions, times, stats, and speed data are visible to the
+    # workspace's other members. Default private.
+    share_stats: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

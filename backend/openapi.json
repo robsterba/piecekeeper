@@ -115,6 +115,14 @@
             ],
             "title": "Difficulty Rating"
           },
+          "household": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MemberCompletionOut"
+            },
+            "title": "Household",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -330,6 +338,11 @@
           "pieces_per_minute": {
             "title": "Pieces Per Minute",
             "type": "number"
+          },
+          "user_display_name": {
+            "default": "",
+            "title": "User Display Name",
+            "type": "string"
           },
           "user_id": {
             "format": "uuid",
@@ -967,6 +980,86 @@
           "confidence"
         ],
         "title": "LookupOut",
+        "type": "object"
+      },
+      "MemberCompletionOut": {
+        "description": "One member's derived completion state on an item (v0.8.0): dates only.\n\nThe always-visible household view that answers \"have one or both of us\nfinished this?\" \u2014 never includes times; times ride the share_stats opt-in.",
+        "properties": {
+          "completions_count": {
+            "title": "Completions Count",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "last_finished_at": {
+            "format": "date",
+            "title": "Last Finished At",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "last_finished_at",
+          "completions_count"
+        ],
+        "title": "MemberCompletionOut",
+        "type": "object"
+      },
+      "MemberOut": {
+        "description": "One household member. Emails are visible to fellow members (a\nhousehold knows its own people); display_name falls back to the email\nlocal-part until the user sets one.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "share_stats": {
+            "title": "Share Stats",
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "email",
+          "role",
+          "share_stats"
+        ],
+        "title": "MemberOut",
+        "type": "object"
+      },
+      "MembershipMeUpdate": {
+        "description": "Self-service update of own membership (share-stats toggle).",
+        "properties": {
+          "share_stats": {
+            "title": "Share Stats",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share_stats"
+        ],
+        "title": "MembershipMeUpdate",
         "type": "object"
       },
       "MergeIn": {
@@ -2192,6 +2285,18 @@
       },
       "UserCreate": {
         "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "email": {
             "format": "email",
             "title": "Email",
@@ -2263,6 +2368,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "email": {
             "format": "email",
             "title": "Email",
@@ -2299,6 +2415,18 @@
       },
       "UserUpdate": {
         "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "email": {
             "anyOf": [
               {
@@ -2399,6 +2527,22 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WorkspaceCreate": {
+        "description": "Create a shared (household) workspace; the creator becomes its owner.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WorkspaceCreate",
+        "type": "object"
+      },
       "WorkspaceOut": {
         "properties": {
           "created_at": {
@@ -2415,6 +2559,11 @@
             "title": "Is Personal",
             "type": "boolean"
           },
+          "is_shared": {
+            "default": false,
+            "title": "Is Shared",
+            "type": "boolean"
+          },
           "member_count": {
             "title": "Member Count",
             "type": "integer"
@@ -2426,6 +2575,11 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "share_stats": {
+            "default": false,
+            "title": "Share Stats",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2454,7 +2608,7 @@
   },
   "info": {
     "title": "PieceKeeper API",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4071,6 +4225,54 @@
         ]
       }
     },
+    "/api/v1/invites/{token}/accept": {
+      "post": {
+        "description": "The household join flow. New users keep registering with the invite\ntoken (same validation, same membership); this endpoint covers users who\nalready have an account.",
+        "operationId": "accept_invite_api_v1_invites__token__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Join a workspace via an invite token (existing users)",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
     "/api/v1/media/catalog/{puzzle_id}": {
       "get": {
         "operationId": "serve_puzzle_image_api_v1_media_catalog__puzzle_id__get",
@@ -4379,7 +4581,7 @@
     },
     "/api/v1/stats/speed": {
       "get": {
-        "description": "Speed puzzling stats for the selected modes: competition results can be\nviewed on their own, or aggregated with speed runs, without casual\ncompletions skewing the numbers.",
+        "description": "Speed puzzling stats for the selected modes: competition results can be\nviewed on their own, or aggregated with speed runs, without casual\ncompletions skewing the numbers. Household (v0.8.0): your completions by\ndefault; ``user_id`` views a member who switched share_stats on.",
         "operationId": "speed_stats_api_v1_stats_speed_get",
         "parameters": [
           {
@@ -4392,6 +4594,25 @@
               "description": "Comma-separated subset of: speed, competition. Default: speed. Casual completions are never included.",
               "title": "Modes",
               "type": "string"
+            }
+          },
+          {
+            "description": "View another member's speed stats (share_stats required)",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "View another member's speed stats (share_stats required)",
+              "title": "User Id"
             }
           }
         ],
@@ -4430,7 +4651,29 @@
     },
     "/api/v1/stats/summary": {
       "get": {
+        "description": "Household (v0.8.0): the default view is your own completions only \u2014 a\nspouse's solves never leak in. ``user_id`` views a member who switched\nshare_stats on; anything else is 403.",
         "operationId": "stats_summary_api_v1_stats_summary_get",
+        "parameters": [
+          {
+            "description": "View another member's stats instead: allowed only in workspaces where their share_stats is on",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "View another member's stats instead: allowed only in workspaces where their share_stats is on",
+              "title": "User Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4441,6 +4684,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -5075,6 +5328,200 @@
           }
         ],
         "summary": "List the current user's workspaces (with role and member count)",
+        "tags": [
+          "workspaces"
+        ]
+      },
+      "post": {
+        "operationId": "create_workspace_api_v1_workspaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create a shared workspace (household): one collection, per-member completions",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/members": {
+      "get": {
+        "operationId": "list_members_api_v1_workspaces__workspace_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberOut"
+                  },
+                  "title": "Response List Members Api V1 Workspaces  Workspace Id  Members Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List the members of a workspace you belong to",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/membership/me": {
+      "delete": {
+        "operationId": "leave_workspace_api_v1_workspaces__workspace_id__membership_me_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Leave a shared workspace (members; owners cannot leave)",
+        "tags": [
+          "workspaces"
+        ]
+      },
+      "patch": {
+        "description": "While share_stats is on, your completions, times, stats, and speed\ndata are visible to this workspace's other members. Private by default.",
+        "operationId": "update_my_membership_api_v1_workspaces__workspace_id__membership_me_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipMeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update own membership (share-stats toggle)",
         "tags": [
           "workspaces"
         ]

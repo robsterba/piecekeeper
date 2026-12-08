@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { fetchStatsSummary, type StatsSummaryOut } from "../api/collection";
+import { MemberPicker } from "../components/MemberPicker";
 import { SharePanel } from "../components/SharePanel";
 
 function formatHours(totalSeconds: number): string {
@@ -16,12 +17,15 @@ export function StatsPage() {
   const [summary, setSummary] = useState<StatsSummaryOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  // Household (v0.8.0): null = own stats; a member's id = their shared view.
+  const [memberId, setMemberId] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetchStatsSummary()
+    setSummary(null);
+    void fetchStatsSummary(memberId ?? undefined)
       .then(setSummary)
       .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load stats"));
-  }, []);
+  }, [memberId]);
 
   if (error) return <div className="page"><p className="form-error" role="alert">{error}</p></div>;
   if (!summary) return <div className="page"><p className="empty-state">Loading…</p></div>;
@@ -46,6 +50,8 @@ export function StatsPage() {
       </div>
 
       {sharing ? <SharePanel kind="stats" /> : null}
+
+      <MemberPicker selected={memberId} onSelect={setMemberId} />
 
       <div className="stats-cards">
         <div className="card stat-card">

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 import { loanDurationOut, type CollectionItemOut } from "../api/collection";
+import { useAuth } from "../auth/AuthContext";
+import { CompletedBy } from "./CompletedBy";
 import { PuzzleImage } from "./PuzzleImage";
 import { StatusBadge } from "./StatusBadge";
 
@@ -14,6 +16,7 @@ export function ItemCard({
   item: CollectionItemOut;
   variant?: "list" | "grid";
 }) {
+  const { user } = useAuth();
   const { puzzle } = item;
   const body = (
     <>
@@ -31,6 +34,7 @@ export function ItemCard({
           {item.lent_out_at ? ` — ${loanDurationOut(item.lent_out_at)}` : ""}
         </div>
       ) : null}
+      <CompletedBy item={item} currentUserId={user?.id} />
       {item.completions_count > 0 ? (
         <div className="item-card-meta muted">
           Solved {item.completions_count} time{item.completions_count === 1 ? "" : "s"}
