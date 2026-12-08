@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
@@ -9,6 +9,7 @@ import {
   type ItemCreate,
   type ItemStatus,
 } from "../api/collection";
+import { listWorkspaces, type WorkspaceOut } from "../api/workspaces";
 import { lookupUrl } from "../api/urlIngest";
 import { enqueueAdd, isNetworkError } from "../offline/queue";
 
@@ -35,7 +36,21 @@ const URL_MISS_REASONS: Record<string, string> = {
   not_html: "That link is not a product page.",
 };
 
+const ADD_TO_KEY = "piecekeeper-add-to";
+
 type UrlState = "idle" | "fetching" | "found" | "miss";
+
+/** Where new puzzles land: the remembered choice if still valid, else the
+ * first household, else the user's own shelf. Never a workspace they were
+ * merely invited into (e.g. the admin's personal workspace — it sorts
+ * first in the list and must not capture the default). */
+function pickDefaultWorkspace(workspaces: WorkspaceOut[]): string {
+  const remembered = localStorage.getItem(ADD_TO_KEY);
+  if (remembered && workspaces.some((w) => w.id === remembered)) return remembered;
+  const household = workspaces.find((w) => w.is_shared);
+  if (household) return household.id;
+  return workspaces.find((w) => w.is_personal)?.id ?? workspaces[0]?.id ?? "";
+}
 
 /** Add a puzzle: brand, title, and piece count carry the flow; the rest is optional. */
 export function AddItemPage() {
@@ -49,6 +64,29 @@ export function AddItemPage() {
   }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [workspaces, setWorkspaces] = useState<WorkspaceOut[] | null>(null);
+  const [addTo, setAddTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listWorkspaces()
+      .then((all) => {
+        if (cancelled) return;
+        setWorkspaces(all);
+        setAddTo(pickDefaultWorkspace(all));
+      })
+      .catch(() => {
+        if (!cancelled) setWorkspaces([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function onAddToChange(workspaceId: string) {
+    setAddTo(workspaceId);
+    localStorage.setItem(ADD_TO_KEY, workspaceId);
+  }
 
   // Add-by-URL (build brief): paste a store link, prefill as an unverified
   // hint. A miss is normal and never blocks manual entry.
@@ -137,10 +175,14 @@ export function AddItemPage() {
       ...(form.status === "lent_out" && form.borrower.trim()
         ? { borrower: form.borrower.trim() }
         : {}),
+      // Household (v0.8.0): which shelf this lands on. Omitted while the
+      // workspaces are still loading; the backend defaults to personal.
+      ...(addTo ? { workspace_id: addTo } : {}),
     };
     setSaving(true);
     try {
       const item = await addItem(body);
+      if (addTo) localStorage.setItem(ADD_TO_KEY, addTo);
       navigate(`/items/${item.id}`);
     } catch (err) {
       if (isNetworkError(err)) {
@@ -204,6 +246,28 @@ export function AddItemPage() {
           >
             {urlBanner.text}
           </p>
+        ) : null}
+
+        {/* Household (v0.8.0): pick the shelf. Offered only when there is a
+            real household — memberships in other personal workspaces stay
+            out of the picker. */}
+        {workspaces && workspaces.some((w) => w.is_shared) ? (
+          <label>
+            Add to
+            <select
+              value={addTo ?? ""}
+              onChange={(e) => onAddToChange(e.target.value)}
+              data-testid="add-to"
+            >
+              {workspaces
+                .filter((workspace) => workspace.is_personal || workspace.is_shared)
+                .map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>
+                    {workspace.is_personal ? "My collection" : workspace.name}
+                  </option>
+                ))}
+            </select>
+          </label>
         ) : null}
 
         <label>

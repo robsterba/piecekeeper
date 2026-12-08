@@ -442,6 +442,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a workspace via an invite token (existing users)
+         * @description The household join flow. New users keep registering with the invite
+         *     token (same validation, same membership); this endpoint covers users who
+         *     already have an account.
+         */
+        post: operations["accept_invite_api_v1_invites__token__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/catalog/{puzzle_id}": {
         parameters: {
             query?: never;
@@ -543,7 +565,8 @@ export interface paths {
          * Speed-solve records, scatter points, and recent history
          * @description Speed puzzling stats for the selected modes: competition results can be
          *     viewed on their own, or aggregated with speed runs, without casual
-         *     completions skewing the numbers.
+         *     completions skewing the numbers. Household (v0.8.0): your completions by
+         *     default; ``user_id`` views a member who switched share_stats on.
          */
         get: operations["speed_stats_api_v1_stats_speed_get"];
         put?: never;
@@ -561,7 +584,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aggregate stats for the current user's completions */
+        /**
+         * Aggregate stats for the current user's completions
+         * @description Household (v0.8.0): the default view is your own completions only — a
+         *     spouse's solves never leak in. ``user_id`` views a member who switched
+         *     share_stats on; anything else is 403.
+         */
         get: operations["stats_summary_api_v1_stats_summary_get"];
         put?: never;
         post?: never;
@@ -744,11 +772,51 @@ export interface paths {
         /** List the current user's workspaces (with role and member count) */
         get: operations["list_my_workspaces_api_v1_workspaces_get"];
         put?: never;
+        /** Create a shared workspace (household): one collection, per-member completions */
+        post: operations["create_workspace_api_v1_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the members of a workspace you belong to */
+        get: operations["list_members_api_v1_workspaces__workspace_id__members_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/membership/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a shared workspace (members; owners cannot leave) */
+        delete: operations["leave_workspace_api_v1_workspaces__workspace_id__membership_me_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update own membership (share-stats toggle)
+         * @description While share_stats is on, your completions, times, stats, and speed
+         *     data are visible to this workspace's other members. Private by default.
+         */
+        patch: operations["update_my_membership_api_v1_workspaces__workspace_id__membership_me_patch"];
         trace?: never;
     };
     "/api/version": {
@@ -842,6 +910,11 @@ export interface components {
             created_at: string;
             /** Difficulty Rating */
             difficulty_rating: number | null;
+            /**
+             * Household
+             * @default []
+             */
+            household: components["schemas"]["MemberCompletionOut"][];
             /**
              * Id
              * Format: uuid
@@ -947,6 +1020,11 @@ export interface components {
             piece_count: number;
             /** Pieces Per Minute */
             pieces_per_minute: number;
+            /**
+             * User Display Name
+             * @default
+             */
+            user_display_name: string;
             /**
              * User Id
              * Format: uuid
@@ -1189,6 +1267,58 @@ export interface components {
              * @enum {string}
              */
             status: "found" | "not_found";
+        };
+        /**
+         * MemberCompletionOut
+         * @description One member's derived completion state on an item (v0.8.0): dates only.
+         *
+         *     The always-visible household view that answers "have one or both of us
+         *     finished this?" — never includes times; times ride the share_stats opt-in.
+         */
+        MemberCompletionOut: {
+            /** Completions Count */
+            completions_count: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Last Finished At
+             * Format: date
+             */
+            last_finished_at: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * MemberOut
+         * @description One household member. Emails are visible to fellow members (a
+         *     household knows its own people); display_name falls back to the email
+         *     local-part until the user sets one.
+         */
+        MemberOut: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            /** Share Stats */
+            share_stats: boolean;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * MembershipMeUpdate
+         * @description Self-service update of own membership (share-stats toggle).
+         */
+        MembershipMeUpdate: {
+            /** Share Stats */
+            share_stats: boolean;
         };
         /** MergeIn */
         MergeIn: {
@@ -1726,6 +1856,8 @@ export interface components {
         };
         /** UserCreate */
         UserCreate: {
+            /** Display Name */
+            display_name?: string | null;
             /**
              * Email
              * Format: email
@@ -1758,6 +1890,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Display Name */
+            display_name?: string | null;
             /**
              * Email
              * Format: email
@@ -1786,6 +1920,8 @@ export interface components {
         };
         /** UserUpdate */
         UserUpdate: {
+            /** Display Name */
+            display_name?: string | null;
             /** Email */
             email?: string | null;
             /** Is Active */
@@ -1810,6 +1946,14 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * WorkspaceCreate
+         * @description Create a shared (household) workspace; the creator becomes its owner.
+         */
+        WorkspaceCreate: {
+            /** Name */
+            name: string;
+        };
         /** WorkspaceOut */
         WorkspaceOut: {
             /**
@@ -1824,12 +1968,22 @@ export interface components {
             id: string;
             /** Is Personal */
             is_personal: boolean;
+            /**
+             * Is Shared
+             * @default false
+             */
+            is_shared: boolean;
             /** Member Count */
             member_count: number;
             /** Name */
             name: string;
             /** Role */
             role: string;
+            /**
+             * Share Stats
+             * @default false
+             */
+            share_stats: boolean;
         };
     };
     responses: never;
@@ -2815,6 +2969,37 @@ export interface operations {
             };
         };
     };
+    accept_invite_api_v1_invites__token__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     serve_puzzle_image_api_v1_media_catalog__puzzle_id__get: {
         parameters: {
             query?: never;
@@ -3026,6 +3211,8 @@ export interface operations {
             query?: {
                 /** @description Comma-separated subset of: speed, competition. Default: speed. Casual completions are never included. */
                 modes?: string;
+                /** @description View another member's speed stats (share_stats required) */
+                user_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3055,7 +3242,10 @@ export interface operations {
     };
     stats_summary_api_v1_stats_summary_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description View another member's stats instead: allowed only in workspaces where their share_stats is on */
+                user_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3069,6 +3259,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3544,6 +3743,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"][];
+                };
+            };
+        };
+    };
+    create_workspace_api_v1_workspaces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_members_api_v1_workspaces__workspace_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_workspace_api_v1_workspaces__workspace_id__membership_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_my_membership_api_v1_workspaces__workspace_id__membership_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipMeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

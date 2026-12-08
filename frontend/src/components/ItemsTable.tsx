@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 import type { CollectionItemOut } from "../api/collection";
+import { useAuth } from "../auth/AuthContext";
+import { completedByLabel } from "./CompletedBy";
 import { StatusBadge } from "./StatusBadge";
 
 /** Sort keys the backend supports (list_items order map). */
@@ -35,6 +37,7 @@ const COLUMNS: Column[] = [
     active: (s) => (s === "pieces_asc" ? "ascending" : s === "pieces_desc" ? "descending" : false),
   },
   { key: "status", label: "Status", next: (s) => s, active: () => false },
+  { key: "household", label: "Completed by", next: (s) => s, active: () => false },
   {
     key: "borrower",
     label: "Lent to",
@@ -63,6 +66,7 @@ export function ItemsTable({
   sort: CollectionSort;
   onSortChange: (sort: CollectionSort) => void;
 }) {
+  const { user } = useAuth();
   return (
     <div className="collection-table-wrap">
       <table className="collection-table">
@@ -99,6 +103,13 @@ export function ItemsTable({
               <td>{item.puzzle.piece_count.toLocaleString()}</td>
               <td>
                 <StatusBadge status={item.status} />
+              </td>
+              <td>
+                {item.household.some((member) => member.user_id !== user?.id) ? (
+                  <span data-testid="completed-by">
+                    {completedByLabel(item.household, user?.id)}
+                  </span>
+                ) : null}
               </td>
               <td className="col-borrower">{item.borrower ?? ""}</td>
               <td className="col-added">

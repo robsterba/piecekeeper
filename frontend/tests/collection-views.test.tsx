@@ -37,6 +37,7 @@ function makeItem(
     updated_at: "2025-12-01T10:00:00Z",
     tags: [],
     completions_count: 0,
+    household: [],
     puzzle: {
       id: "puzzle-1",
       barcode: null,
@@ -77,12 +78,14 @@ beforeEach(() => {
 describe("ItemCard views", () => {
   it("grid variant leads with the box image", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({}, { image_url: "https://example.com/box.jpg" })}
           variant="grid"
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     const img = screen.getByRole("img");
     expect(img).toHaveAttribute("src", "https://example.com/box.jpg");
@@ -92,9 +95,11 @@ describe("ItemCard views", () => {
 
   it("grid variant shows a placeholder when the entry has no image", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard item={makeItem()} variant="grid" />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("No image")).toBeVisible();
@@ -102,12 +107,14 @@ describe("ItemCard views", () => {
 
   it("falls back to the placeholder when the image URL fails to load", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({}, { image_url: "https://example.com/missing.jpg" })}
           variant="grid"
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     fireEvent.error(screen.getByRole("img"));
     expect(screen.queryByRole("img")).toBeNull();
@@ -116,11 +123,13 @@ describe("ItemCard views", () => {
 
   it("list variant stays compact with no image", () => {
     render(
-      <MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
         <ItemCard
           item={makeItem({}, { image_url: "https://example.com/box.jpg" })}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
+      </AuthProvider>,
     );
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("Blossom Bounty")).toBeVisible();

@@ -32,6 +32,7 @@ from app.modules.collection.schemas import (
     TagOut,
 )
 from app.modules.completions import service as completions_service
+from app.modules.completions.schemas import MemberCompletionOut
 
 router = APIRouter(prefix="/collection", tags=["collection"])
 
@@ -127,9 +128,16 @@ async def list_items(
     item_ids = [item.id for item, _ in pairs]
     tags = await service.tag_names_map(session, item_ids)
     counts = await completions_service.count_by_item(session, item_ids)
+    household = await completions_service.household_summaries(session, item_ids)
     return CollectionListOut(
         items=[
-            _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))
+            _assemble(
+                item,
+                puzzle,
+                tags.get(item.id, []),
+                counts.get(item.id, 0),
+                household.get(item.id, []),
+            )
             for item, puzzle in pairs
         ],
         total=total,
@@ -244,7 +252,11 @@ async def export_collection(
 
 
 def _assemble(
-    item: CollectionItem, puzzle, tag_names: list[str], completions_count: int
+    item: CollectionItem,
+    puzzle,
+    tag_names: list[str],
+    completions_count: int,
+    household: list[MemberCompletionOut] | None = None,
 ) -> CollectionItemOut:
     return CollectionItemOut(
         id=item.id,
@@ -261,13 +273,21 @@ def _assemble(
         tags=tag_names,
         puzzle=PuzzleOut.model_validate(puzzle),
         completions_count=completions_count,
+        household=household or [],
     )
 
 
 async def _item_out(session: AsyncSession, item: CollectionItem, puzzle) -> CollectionItemOut:
     tags = await service.tag_names_map(session, [item.id])
     counts = await completions_service.count_by_item(session, [item.id])
-    return _assemble(item, puzzle, tags.get(item.id, []), counts.get(item.id, 0))
+    household = await completions_service.household_summaries(session, [item.id])
+    return _assemble(
+        item,
+        puzzle,
+        tags.get(item.id, []),
+        counts.get(item.id, 0),
+        household.get(item.id, []),
+    )
 
 
 @router.post(

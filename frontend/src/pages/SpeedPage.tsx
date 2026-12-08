@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { formatDuration, MODE_LABELS } from "../api/collection";
 import { fetchSpeedStats, groupLabel, type SpeedStatsOut } from "../api/timers";
+import { MemberPicker } from "../components/MemberPicker";
 import { SpeedChart } from "../components/SpeedChart";
 
 /** Which competitive modes the dashboard aggregates — casual never appears,
@@ -22,13 +23,16 @@ export function SpeedPage() {
   const [filter, setFilter] = useState<SpeedFilter>("all");
   const [stats, setStats] = useState<SpeedStatsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Household (v0.8.0): null = own speed stats; a member's id = shared view.
+  const [memberId, setMemberId] = useState<string | null>(null);
 
   useEffect(() => {
+    setStats(null);
     const modes = FILTERS.find((f) => f.value === filter)?.modes ?? "speed,competition";
-    void fetchSpeedStats(modes)
+    void fetchSpeedStats(modes, memberId ?? undefined)
       .then(setStats)
       .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load speed stats"));
-  }, [filter]);
+  }, [filter, memberId]);
 
   if (error) {
     return (
@@ -66,6 +70,8 @@ export function SpeedPage() {
           </button>
         ))}
       </div>
+
+      <MemberPicker selected={memberId} onSelect={setMemberId} label="View speed stats for" />
 
       <section aria-labelledby="speed-records-h">
         <h2 id="speed-records-h">Personal records</h2>

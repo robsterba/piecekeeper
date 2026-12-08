@@ -2,10 +2,12 @@ import type { components } from "../api/schema";
 
 export type LoginRequest = components["schemas"]["LoginRequest"];
 export type RefreshRequest = components["schemas"]["RefreshRequest"];
+export type UserUpdate = components["schemas"]["UserUpdate"];
 export type RegisterBody = {
   email: string;
   password: string;
   invite_token?: string;
+  display_name?: string;
 };
 
 import { apiJson, jsonInit } from "./client";
@@ -17,6 +19,11 @@ export async function login(body: LoginRequest): Promise<TokenPair> {
 
 export async function register(body: RegisterBody): Promise<UserRead> {
   return apiJson<UserRead>("/api/v1/auth/register", jsonInit("POST", body));
+}
+
+/** Update own profile (display name in settings). */
+export async function updateMe(body: UserUpdate): Promise<UserRead> {
+  return apiJson<UserRead>("/api/v1/users/me", jsonInit("PATCH", body));
 }
 
 export async function logout(refreshToken: string): Promise<void> {

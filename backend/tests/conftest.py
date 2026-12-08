@@ -124,6 +124,13 @@ async def personal_workspace(client, tokens: dict) -> dict:
     return mine[0]
 
 
+async def list_workspaces_helper(client, tokens: dict) -> list[dict]:
+    """GET /workspaces: the household-aware list (personal + shared, with role)."""
+    response = await client.get("/api/v1/workspaces", headers=bearer(tokens))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 async def create_invite(client, tokens: dict, workspace_id: str, role: str = "member") -> dict:
     response = await client.post(
         "/api/v1/invites",

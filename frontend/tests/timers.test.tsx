@@ -76,6 +76,7 @@ function makeItem(overrides: Partial<CollectionItemOut> = {}): CollectionItemOut
     updated_at: "2026-12-05T10:00:00Z",
     tags: [],
     completions_count: 0,
+    household: [],
     puzzle: {
       id: "puzzle-1",
       barcode: null,
@@ -101,6 +102,7 @@ function makeStopped(overrides: Partial<StoppedTimerOut["completion"]> = {}): St
       id: "completion-1",
       item_id: "item-1",
       user_id: "user-1",
+      user_display_name: "",
       finished_at: "2026-12-05",
       active_seconds: 1800,
       mode: "speed",
@@ -347,7 +349,7 @@ describe("SpeedPage", () => {
     renderPage(<SpeedPage />);
 
     // Aggregate is the default view: both competitive modes, tagged.
-    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition"));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition", undefined));
     expect(await screen.findAllByText("Fast One")).toHaveLength(2); // record + history
     expect(screen.getAllByText("Competition")).toHaveLength(2); // record + history chips
     expect(screen.getAllByText("Speed")).toHaveLength(2); // record + history chips
@@ -360,13 +362,13 @@ describe("SpeedPage", () => {
     vi.mocked(fetchSpeedStats).mockResolvedValue({ records: [], points: [], history: [] });
     renderPage(<SpeedPage />);
 
-    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition"));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed,competition", undefined));
 
     await userEvent.click(await screen.findByRole("button", { name: "Competitions" }));
-    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("competition"));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("competition", undefined));
 
     await userEvent.click(screen.getByRole("button", { name: "Speed runs" }));
-    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed"));
+    await waitFor(() => expect(fetchSpeedStats).toHaveBeenCalledWith("speed", undefined));
     expect(await screen.findByText(/No timed solves in this view yet/i)).toBeTruthy();
   });
 });

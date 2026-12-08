@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -25,9 +25,13 @@ function friendlyError(err: unknown): string {
 export function RegisterPage() {
   const { register, login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteToken, setInviteToken] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  // A household invite link lands logged-out visitors here with the token
+  // already in hand (route /invite/:token), so it never needs retyping.
+  const [inviteToken, setInviteToken] = useState(searchParams.get("token") ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +40,12 @@ export function RegisterPage() {
     setError(null);
     setBusy(true);
     try {
-      await register({ email, password, invite_token: inviteToken || undefined });
+      await register({
+        email,
+        password,
+        invite_token: inviteToken || undefined,
+        display_name: displayName.trim() || undefined,
+      });
       await login(email, password);
       navigate("/");
     } catch (err) {
@@ -54,6 +63,18 @@ export function RegisterPage() {
           {error}
         </p>
       ) : null}
+      <label>
+        Name
+        <input
+          type="text"
+          name="display_name"
+          autoComplete="name"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder="Sam"
+        />
+        <span className="form-hint">Optional — how household members see you</span>
+      </label>
       <label>
         Email
         <input

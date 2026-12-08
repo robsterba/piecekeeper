@@ -10,6 +10,7 @@ modules, reached through their service interfaces.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
@@ -26,7 +27,7 @@ from app.modules.completions.models import Completion, Photo
 from app.modules.completions.schemas import CompletionCreate
 
 if TYPE_CHECKING:
-    from app.modules.completions.schemas import PhotoOut
+    from app.modules.completions.schemas import MemberCompletionOut, PhotoOut
 from app.modules.workspace import service as workspace_service
 
 NOT_COMPLETABLE_STATUSES = frozenset({STATUS_WISHLIST, STATUS_TRADED_AWAY})
@@ -99,36 +100,50 @@ async def list_completions(
     user_id: uuid.UUID,
     *,
     item_id: uuid.UUID | None = None,
-) -> list[tuple[Completion, Puzzle]]:
-    """Completions across the user's workspaces, newest first, with puzzles."""
+) -> list[tuple[Completion, Puzzle, str]]:
+    """Completions visible to the user, newest first, with puzzles and the
+    completing member's label.
+
+    Household visibility (v0.8.0): the user's own completions, plus other
+    members' completions in shared workspaces where that member's
+    ``share_stats`` is on. Times stay private unless shared; the household
+    indicator (below) is the always-visible, dates-only view.
+    """
     workspace_ids = await workspace_service.list_workspace_ids(session, user_id)
     if not workspace_ids:
         return []
+    visible_user_ids = [user_id] + await workspace_service.shared_stats_user_ids(session, user_id)
+    from app.modules.auth.models import User
+
     stmt = (
-        select(Completion, Puzzle)
+        select(Completion, Puzzle, User)
         .join(CollectionItem, CollectionItem.id == Completion.item_id)
         .join(Puzzle, Puzzle.id == CollectionItem.puzzle_id)
-        .where(CollectionItem.workspace_id.in_(workspace_ids))
+        .join(User, User.id == Completion.user_id)
+        .where(
+            CollectionItem.workspace_id.in_(workspace_ids),
+            Completion.user_id.in_(visible_user_ids),
+        )
     )
     if item_id is not None:
         stmt = stmt.where(Completion.item_id == item_id)
     stmt = stmt.order_by(Completion.finished_at.desc(), Completion.created_at.desc())
     rows = (await session.execute(stmt)).all()
-    return [(row[0], row[1]) for row in rows]
+    return [(row[0], row[1], workspace_service.member_label(row[2])) for row in rows]
 
 
 async def delete_completion(
     session: AsyncSession, completion_id: uuid.UUID, user_id: uuid.UUID
 ) -> None:
-    """Delete a completion if its item is in one of the user's workspaces."""
+    """Delete a completion. Author-only (v0.8.0): a household member cannot
+    delete another member's completion even in a shared workspace."""
+    completion = await session.get(Completion, completion_id)
+    if completion is None or completion.user_id != user_id:
+        raise CompletionNotFound()
     from app.modules.collection import service as collection_service
 
-    completion = await session.get(Completion, completion_id)
-    if completion is not None:
-        info = await collection_service.get_item_info(session, completion.item_id, user_id)
-    else:
-        info = None
-    if completion is None or info is None:
+    info = await collection_service.get_item_info(session, completion.item_id, user_id)
+    if info is None:
         raise CompletionNotFound()
     await session.delete(completion)
     await session.commit()
@@ -144,6 +159,106 @@ async def count_by_item(session: AsyncSession, item_ids: list[uuid.UUID]) -> dic
         .group_by(Completion.item_id)
     )
     return {item_id: count for item_id, count in (await session.execute(stmt)).all()}
+
+
+# ---- Household indicator (v0.8.0) --------------------------------------------
+
+
+async def household_summaries(
+    session: AsyncSession, item_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[MemberCompletionOut]]:
+    """Per item: who among the item's *current* workspace members has
+    completed it, and when (their latest date). Dates only — active seconds
+    are deliberately absent; this is the always-visible view that answers
+    "have one or both of us finished this?" without leaking anyone's times
+    (times ride the share_stats opt-in instead).
+
+    Sources, merged per member:
+    - their own completion rows (any group size), and
+    - the household group rule: a completion with group_size >= 2 counts for
+      every current member of the item's workspace (done together = both
+      completed). In a true solo workspace the member set is just the
+      owner, so behavior is unchanged.
+
+    Ex-members never appear (their rows keep attribution, but they are not
+    current members); the viewer is a member by construction (items are
+    workspace-scoped upstream).
+    """
+    from app.modules.completions.schemas import MemberCompletionOut
+
+    if not item_ids:
+        return {}
+
+    items = (
+        (await session.execute(select(CollectionItem).where(CollectionItem.id.in_(item_ids))))
+        .scalars()
+        .all()
+    )
+    workspace_ids = list({item.workspace_id for item in items})
+    members_by_workspace: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for workspace_id in workspace_ids:
+        members_by_workspace[workspace_id] = [
+            membership.user_id
+            for membership, _user in await workspace_service.list_members(session, workspace_id)
+        ]
+
+    direct: dict[tuple[uuid.UUID, uuid.UUID], tuple[date, int]] = {}
+    direct_stmt = (
+        select(
+            Completion.item_id,
+            Completion.user_id,
+            func.max(Completion.finished_at),
+            func.count(),
+        )
+        .where(Completion.item_id.in_(item_ids))
+        .group_by(Completion.item_id, Completion.user_id)
+    )
+    for item_id, author, last_date, count in (await session.execute(direct_stmt)).all():
+        direct[(item_id, author)] = (last_date, count)
+
+    # Group completions (done together): one row per item, latest group date.
+    group_last: dict[uuid.UUID, date] = {}
+    group_stmt = (
+        select(Completion.item_id, func.max(Completion.finished_at))
+        .where(Completion.item_id.in_(item_ids), Completion.group_size >= 2)
+        .group_by(Completion.item_id)
+    )
+    for item_id, last_date in (await session.execute(group_stmt)).all():
+        group_last[item_id] = last_date
+
+    # Display names for every involved member, in one query.
+    involved = {author for (_item, author) in direct} | {
+        member for members in members_by_workspace.values() for member in members
+    }
+    labels: dict[uuid.UUID, str] = {}
+    if involved:
+        from app.modules.auth.models import User
+
+        for user in (
+            (await session.execute(select(User).where(User.id.in_(involved)))).scalars().all()
+        ):
+            labels[user.id] = workspace_service.member_label(user)
+
+    result: dict[uuid.UUID, list[MemberCompletionOut]] = {}
+    for item in items:
+        entries: list[MemberCompletionOut] = []
+        for member_id in members_by_workspace.get(item.workspace_id, []):
+            own = direct.get((item.id, member_id))
+            group_date = group_last.get(item.id)
+            if own is None and group_date is None:
+                continue
+            dates = [d for d in (own[0] if own is not None else None, group_date) if d]
+            entries.append(
+                MemberCompletionOut(
+                    user_id=member_id,
+                    display_name=labels.get(member_id, "Member"),
+                    last_finished_at=max(dates),
+                    completions_count=own[1] if own is not None else 0,
+                )
+            )
+        entries.sort(key=lambda entry: entry.display_name.lower())
+        result[item.id] = entries
+    return result
 
 
 # ---- Photos (build plan §8) -------------------------------------------------
@@ -172,10 +287,12 @@ def variant_object_key(photo: Photo, variant: str) -> str:
     return photo.object_key + VARIANT_SUFFIXES[variant]
 
 
-async def _scoped_completion(
+async def _visible_completion(
     session: AsyncSession, user_id: uuid.UUID, completion_id: uuid.UUID
 ) -> Completion:
-    """A completion the user can see (its item is in one of their workspaces)."""
+    """A completion the user may see: their own, or (v0.8.0) another member's
+    in a shared workspace where that member has share_stats on. The item must
+    be in one of the user's workspaces either way."""
     from app.modules.collection import service as collection_service
 
     completion = await session.get(Completion, completion_id)
@@ -184,6 +301,25 @@ async def _scoped_completion(
     else:
         info = None
     if completion is None or info is None:
+        raise CompletionNotFound()
+    if completion.user_id == user_id:
+        return completion
+    if completion.user_id in await workspace_service.shared_stats_user_ids(session, user_id):
+        return completion
+    raise CompletionNotFound()
+
+
+async def _owned_completion(
+    session: AsyncSession, user_id: uuid.UUID, completion_id: uuid.UUID
+) -> Completion:
+    """A completion the user may mutate: their own (author-only, v0.8.0)."""
+    completion = await session.get(Completion, completion_id)
+    if completion is None or completion.user_id != user_id:
+        raise CompletionNotFound()
+    from app.modules.collection import service as collection_service
+
+    info = await collection_service.get_item_info(session, completion.item_id, user_id)
+    if info is None:
         raise CompletionNotFound()
     return completion
 
@@ -210,7 +346,7 @@ async def ingest_photo(
 
     if len(data) > get_settings().media_max_upload_bytes:
         raise PhotoTooLarge()
-    await _scoped_completion(session, user_id, completion_id)
+    await _owned_completion(session, user_id, completion_id)
 
     try:
         image: Image.Image = Image.open(BytesIO(data))
@@ -241,7 +377,7 @@ async def ingest_photo(
 async def list_photos(
     session: AsyncSession, user_id: uuid.UUID, completion_id: uuid.UUID
 ) -> list[Photo]:
-    await _scoped_completion(session, user_id, completion_id)
+    await _visible_completion(session, user_id, completion_id)
     stmt = (
         select(Photo)
         .where(Photo.completion_id == completion_id)

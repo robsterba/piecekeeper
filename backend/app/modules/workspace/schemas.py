@@ -13,6 +13,38 @@ class WorkspaceOut(BaseModel):
     created_at: datetime
     role: str
     member_count: int
+    # Own membership flag (v0.8.0): is this member's times/stats shared with
+    # the workspace's other members?
+    share_stats: bool = False
+    # Model-level shared flag (v0.8.0): true for households, false for
+    # personal shelves — including someone else's personal workspace the
+    # viewer was invited into. ``is_personal`` is viewer-relative and cannot
+    # tell those two apart; UIs that mean "a household" must check this.
+    is_shared: bool = False
+
+
+class WorkspaceCreate(BaseModel):
+    """Create a shared (household) workspace; the creator becomes its owner."""
+
+    name: str = Field(min_length=1, max_length=200)
+
+
+class MemberOut(BaseModel):
+    """One household member. Emails are visible to fellow members (a
+    household knows its own people); display_name falls back to the email
+    local-part until the user sets one."""
+
+    user_id: uuid.UUID
+    display_name: str
+    email: str
+    role: str
+    share_stats: bool
+
+
+class MembershipMeUpdate(BaseModel):
+    """Self-service update of own membership (share-stats toggle)."""
+
+    share_stats: bool
 
 
 class InviteCreate(BaseModel):

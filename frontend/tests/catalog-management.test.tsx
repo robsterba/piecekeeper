@@ -70,6 +70,7 @@ function makeItem(puzzle: PuzzleOut): CollectionItemOut {
     status: "in_collection",
     borrower: null,
     completions_count: 0,
+    household: [],
     created_at: "2025-12-01T10:00:00Z",
     updated_at: "2025-12-01T10:00:00Z",
     difficulty_rating: null,

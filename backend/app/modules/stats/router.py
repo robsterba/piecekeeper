@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,10 +20,32 @@ router = APIRouter(tags=["stats"])
     summary="Aggregate stats for the current user's completions",
 )
 async def stats_summary(
+    user_id: Annotated[
+        uuid.UUID | None,
+        Query(
+            description=(
+                "View another member's stats instead: allowed only in workspaces "
+                "where their share_stats is on"
+            )
+        ),
+    ] = None,
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
-) -> StatsSummaryOut:
-    return await service.summary(session, user.id)
+):
+    """Household (v0.8.0): the default view is your own completions only — a
+    spouse's solves never leak in. ``user_id`` views a member who switched
+    share_stats on; anything else is 403."""
+    if user_id is None:
+        return await service.summary(session, user.id)
+    if user_id == user.id:
+        return await service.summary(session, user.id)
+    try:
+        return await service.shared_summary(session, user.id, user_id)
+    except service.StatsNotShared:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="That member keeps their stats private",
+        ) from None
 
 
 @router.get(
@@ -40,14 +63,27 @@ async def speed_stats(
             )
         ),
     ] = MODE_SPEED,
+    user_id: Annotated[
+        uuid.UUID | None,
+        Query(description="View another member's speed stats (share_stats required)"),
+    ] = None,
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
-) -> SpeedStatsOut:
+):
     """Speed puzzling stats for the selected modes: competition results can be
     viewed on their own, or aggregated with speed runs, without casual
-    completions skewing the numbers."""
+    completions skewing the numbers. Household (v0.8.0): your completions by
+    default; ``user_id`` views a member who switched share_stats on."""
     try:
         selected = service.parse_speed_modes(modes)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
-    return await service.speed_summary(session, user.id, modes=selected)
+    if user_id is None or user_id == user.id:
+        return await service.speed_summary(session, user.id, modes=selected)
+    try:
+        return await service.shared_speed_summary(session, user.id, user_id, modes=selected)
+    except service.StatsNotShared:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="That member keeps their stats private",
+        ) from None

@@ -2,15 +2,18 @@ import uuid
 from datetime import datetime
 
 from fastapi_users import schemas
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 
 class UserRead(schemas.BaseUser[uuid.UUID]):
     created_at: datetime
+    display_name: str | None = None
 
 
 class UserCreate(schemas.BaseUserCreate):
     invite_token: str | None = None
+    # Optional at registration; read paths fall back to the email local-part.
+    display_name: str | None = Field(default=None, max_length=80)
 
     def create_update_dict(self):
         return self.model_dump(
@@ -27,7 +30,7 @@ class UserCreate(schemas.BaseUserCreate):
 
 
 class UserUpdate(schemas.BaseUserUpdate):
-    pass
+    display_name: str | None = Field(default=None, max_length=80)
 
 
 class LoginRequest(BaseModel):

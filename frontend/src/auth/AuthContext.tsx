@@ -8,8 +8,13 @@ import {
   type ReactNode,
 } from "react";
 
-import { login as apiLogin, logout as apiLogout, register as apiRegister } from "../api/auth";
-import type { RegisterBody } from "../api/auth";
+import {
+  login as apiLogin,
+  logout as apiLogout,
+  register as apiRegister,
+  updateMe as apiUpdateMe,
+} from "../api/auth";
+import type { RegisterBody, UserUpdate } from "../api/auth";
 import {
   clearAuth,
   getStoredAuth,
@@ -24,6 +29,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (body: RegisterBody) => Promise<UserRead>;
   logout: () => Promise<void>;
+  updateProfile: (body: UserUpdate) => Promise<UserRead>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,17 +70,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return apiRegister(body);
   }, []);
 
+  const updateProfile = useCallback(async (body: UserUpdate) => {
+    const profile = await apiUpdateMe(body);
+    localStorage.setItem(USER_KEY, JSON.stringify(profile));
+    setUser(profile);
+    return profile;
+  }, []);
+
   const logout = useCallback(async () => {
     const auth = getStoredAuth();
+    // Clear local state first: a navigation during the best-effort
+    // revocation request must not resurrect this session on the next
+    // page load.
+    clearAuth();
+    localStorage.removeItem(USER_KEY);
     if (auth) {
       try {
         await apiLogout(auth.refresh_token);
       } catch {
-        /* revocation is best-effort; clear locally regardless */
+        /* revocation is best-effort; local state is already cleared */
       }
     }
-    clearAuth();
-    localStorage.removeItem(USER_KEY);
     // SW caches are keyed by URL, not user: on a shared device the next
     // login must not read the previous user's cached collection.
     if ("caches" in window) {
@@ -93,8 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, ready, login, register, logout }),
-    [user, ready, login, register, logout],
+    () => ({ user, ready, login, register, logout, updateProfile }),
+    [user, ready, login, register, logout, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

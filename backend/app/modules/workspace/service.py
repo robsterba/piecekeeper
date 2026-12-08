@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session_factory
 from app.core.events import bus
+from app.modules.auth.models import User
 from app.modules.workspace.models import (
     ROLE_OWNER,
     Invite,
@@ -24,6 +25,24 @@ class InviteInfo:
     id: uuid.UUID
     workspace_id: uuid.UUID
     role: str
+
+
+class InviteInvalid(Exception):
+    """The token is unknown, already used, or expired."""
+
+
+class AlreadyMember(Exception):
+    """The user is already a member of the invite's workspace."""
+
+
+class OwnerCannotLeave(Exception):
+    """The owner cannot leave their workspace (deletion is not supported)."""
+
+
+def member_label(user: User) -> str:
+    """Human-friendly name for chips and member lists: display name when set,
+    otherwise the email local-part."""
+    return (user.display_name or user.email.split("@", 1)[0]).strip()
 
 
 def hash_token(raw: str) -> str:
@@ -113,6 +132,121 @@ async def list_workspace_ids(session: AsyncSession, user_id: uuid.UUID) -> list[
     """Service interface for other modules: workspaces this user may see at all."""
     stmt = select(Membership.workspace_id).where(Membership.user_id == user_id)
     return list((await session.execute(stmt)).scalars().all())
+
+
+# ---- Household (v0.8.0: shared collection, private completions) --------------
+
+
+async def list_members(
+    session: AsyncSession, workspace_id: uuid.UUID
+) -> list[tuple[Membership, User]]:
+    """Current members with their user rows (for member lists and chips)."""
+    stmt = (
+        select(Membership, User)
+        .join(User, User.id == Membership.user_id)
+        .where(Membership.workspace_id == workspace_id)
+        .order_by(Membership.created_at, User.email)
+    )
+    return [(membership, user) for membership, user in (await session.execute(stmt)).all()]
+
+
+async def shared_stats_user_ids(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Members (other than the requester) whose completions, times, stats, and
+    speed data are visible to them: any shared workspace where that member's
+    membership has ``share_stats`` on. Private by default."""
+    workspace_ids = await list_workspace_ids(session, user_id)
+    if not workspace_ids:
+        return []
+    stmt = select(Membership.user_id).where(
+        Membership.workspace_id.in_(workspace_ids),
+        Membership.share_stats.is_(True),
+        Membership.user_id != user_id,
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def shared_stats_workspace_ids(
+    session: AsyncSession, requester_id: uuid.UUID, target_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Workspaces where requester may view target's stats: both are members
+    and target's membership has ``share_stats`` on. Empty = not shared."""
+    my_ids = await list_workspace_ids(session, requester_id)
+    if not my_ids:
+        return []
+    stmt = select(Membership.workspace_id).where(
+        Membership.user_id == target_id,
+        Membership.share_stats.is_(True),
+        Membership.workspace_id.in_(my_ids),
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def list_memberships(session: AsyncSession, user_id: uuid.UUID) -> list[Membership]:
+    """All of the user's own membership rows (for viewer-relative flags)."""
+    stmt = select(Membership).where(Membership.user_id == user_id)
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def get_membership(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
+) -> Membership | None:
+    stmt = select(Membership).where(
+        Membership.workspace_id == workspace_id,
+        Membership.user_id == user_id,
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def set_share_stats(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, value: bool
+) -> Membership | None:
+    """Toggle the caller's own stats-sharing flag; None when not a member."""
+    membership = await get_membership(session, workspace_id, user_id)
+    if membership is None:
+        return None
+    membership.share_stats = value
+    await session.commit()
+    await session.refresh(membership)
+    return membership
+
+
+async def leave_workspace(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    """Remove the caller's own membership. Owners cannot leave (workspace
+    deletion/transfer is out of scope); their items and completions keep their
+    user_id attribution, so rejoining restores the household indicator."""
+    membership = await get_membership(session, workspace_id, user_id)
+    if membership is None:
+        raise LookupError("membership not found")
+    if membership.role == ROLE_OWNER:
+        raise OwnerCannotLeave("The workspace owner cannot leave")
+    await session.delete(membership)
+    await session.commit()
+
+
+async def accept_invite(session: AsyncSession, raw_token: str, user_id: uuid.UUID) -> Membership:
+    """Join flow for existing users: validate the invite, create the
+    membership, and mark the invite used. Mirrors the registration path's
+    invite handling (user.registered event) so both paths agree."""
+    invite = await validate_invite_token(session, raw_token)
+    if invite is None:
+        raise InviteInvalid()
+    if await get_membership(session, invite.workspace_id, user_id) is not None:
+        raise AlreadyMember()
+    membership = Membership(
+        workspace_id=invite.workspace_id,
+        user_id=user_id,
+        role=invite.role,
+    )
+    session.add(membership)
+    invite_row = await session.get(Invite, invite.id)
+    if invite_row is not None:  # pragma: no cover - validated moments ago
+        invite_row.used_at = datetime.now(UTC)
+        invite_row.used_by = user_id
+    await session.commit()
+    await session.refresh(membership)
+    return membership
 
 
 async def create_invite(
