@@ -75,6 +75,9 @@ jobs:
           cp .env.example .env
           sed -i "s|^JWT_SECRET=.*|JWT_SECRET=ci-only-secret-not-for-production|" .env
           sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci-postgres|" .env
+          # E2E only: the add-by-URL tests fetch the fixture store page that
+          # the api container itself serves, inside the compose network.
+          sed -i "s|^URL_LOOKUP_ALLOW_PRIVATE_TARGETS=.*|URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true|" .env
 
       - name: Build and start the stack
         run: docker compose up -d --build --wait

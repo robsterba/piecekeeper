@@ -673,6 +673,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/url/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch a store product page and extract puzzle details (add-by-URL prefill)
+         * @description Add-by-URL (build brief): the user pastes a link, we fetch that one
+         *     page, extract what we can, and prefill the add form. A miss is a normal
+         *     outcome — bot-walled marketplaces are expected — and never blocks manual
+         *     entry. A store-published GTIN composes with the barcode pipeline, so a
+         *     catalog/community match rides along exactly like a scan.
+         */
+        post: operations["lookup_url_api_v1_url_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -1650,6 +1674,55 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /**
+         * UrlLookupIn
+         * @description A store product URL the user pasted. Shape validation (scheme, host,
+         *     SSRF guard) happens in the service, which owns the error vocabulary.
+         */
+        UrlLookupIn: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * UrlLookupOut
+         * @description Extracted puzzle details from a store page, as an unverified hint.
+         *
+         *     Every extraction field is nullable: a page that yields only a title and
+         *     an image is still a useful prefill. ``not_found`` (with a reason when we
+         *     know one) is a normal outcome — Amazon-style bot-walls are expected —
+         *     and never blocks manual entry. When the page publishes a GTIN, it runs
+         *     through the same barcode pipeline a scan uses, and ``catalog_match``
+         *     carries the resolved entry; the top-level fields are the merged prefill
+         *     (catalog data wins, store data fills gaps).
+         */
+        UrlLookupOut: {
+            /** Artist */
+            artist?: string | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Brand */
+            brand?: string | null;
+            catalog_match?: components["schemas"]["PuzzleOut"] | null;
+            /** Dimensions */
+            dimensions?: string | null;
+            /** Domain */
+            domain: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Piece Count */
+            piece_count?: number | null;
+            /** Reason */
+            reason?: ("timeout" | "blocked" | "not_html") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "not_found";
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url: string;
         };
         /** UserCreate */
         UserCreate: {
@@ -3166,6 +3239,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoppedTimerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_url_api_v1_url_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrlLookupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlLookupOut"];
                 };
             };
             /** @description Validation Error */

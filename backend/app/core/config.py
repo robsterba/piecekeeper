@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     media_max_upload_bytes: int = 15 * 1024 * 1024
     # Pluggable barcode lookup providers (§6): adapter names, in priority order.
     lookup_providers: list[str] = []
+    # Add-by-URL fetches: e2e/CI fixture stacks set this so lookups can reach
+    # the fixture store page inside the compose network. NEVER enable it where
+    # untrusted users can reach the API — it disables the SSRF guard's
+    # private-address rejection.
+    url_lookup_allow_private_targets: bool = False
     # Narrative LLM (plan §12 Phase 5): any OpenAI-compatible chat endpoint —
     # local Ollama (RECOMMENDATION_LLM_URL=http://rxps:11434/v1) or a hosted
     # API. Empty URL = narratives disabled, zero impact on anything else.
