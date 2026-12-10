@@ -314,6 +314,30 @@ main {
   display: block;
 }
 .item-card-body { padding: 10px 12px 12px; }
+
+/* Covers view (v0.9.0): the minimized grid — only the box image, tighter
+   tiles, with a completed badge overlaid on solved puzzles. */
+.collection-grid.view-mini {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.mini-card {
+  position: relative;
+  display: block;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.15s ease;
+}
+.mini-card:hover { box-shadow: var(--shadow-md); }
+.mini-card .item-card-image { border-radius: 0; }
+.mini-card-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
 .view-toggle {
   display: flex;
   gap: 4px;

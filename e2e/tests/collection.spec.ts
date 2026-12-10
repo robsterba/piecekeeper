@@ -137,6 +137,9 @@ test("CSV export downloads the collection", async ({ page, request }) => {
   expect(created.ok()).toBeTruthy();
 
   await loginViaUi(page, user);
+
+  // v0.9.0: the CSV tools live on Settings, off the collection screen.
+  await page.goto("/settings");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
   const download = await downloadPromise;

@@ -11,8 +11,9 @@ const TEMPLATE =
 
 /** CSV import panel (v0.4.0): one file in, a row-by-row report out. Rows land
  * in the personal workspace through the add pipeline, so barcodes reuse
- * existing catalog entries. A bad row never aborts the batch. */
-export function ImportPanel({ onImported }: { onImported: () => void }) {
+ * existing catalog entries. A bad row never aborts the batch. v0.9.0: lives
+ * on Settings; onImported lets a host page refresh after a good batch. */
+export function ImportPanel({ onImported }: { onImported?: () => void }) {
   const [report, setReport] = useState<ImportReportOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +28,7 @@ export function ImportPanel({ onImported }: { onImported: () => void }) {
     try {
       const result = await importCollectionCsv(file);
       setReport(result);
-      if (result.imported > 0) onImported();
+      if (result.imported > 0) onImported?.();
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not import the file");
     } finally {

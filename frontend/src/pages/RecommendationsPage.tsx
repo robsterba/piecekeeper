@@ -8,9 +8,10 @@ import {
 } from "../api/recommendations";
 import { StatusBadge } from "../components/StatusBadge";
 
-/** Phase 5 (plan §12): ranked what-to-build-next ideas plus the cached
- * LLM narrative when one is configured (absent by default — the heuristics
- * are the product; the narrative is a decoration). */
+/** Phase 5 (plan §12), relaunched as Discover (v0.9.0): ranked
+ * what-to-build-next suggestions plus the cached LLM narrative when one is
+ * configured (absent by default — the heuristics are the product; the
+ * narrative is a decoration). */
 export function RecommendationsPage() {
   const [data, setData] = useState<RecommendationsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +19,7 @@ export function RecommendationsPage() {
   useEffect(() => {
     void listRecommendations()
       .then(setData)
-      .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load ideas"));
+      .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load suggestions"));
   }, []);
 
   if (error) return <div className="page"><p className="form-error" role="alert">{error}</p></div>;
@@ -27,7 +28,7 @@ export function RecommendationsPage() {
   return (
     <div className="page page-narrow">
       <div className="page-head">
-        <h1>Ideas</h1>
+        <h1>Discover</h1>
         <div className="page-actions">
           <Link to="/" className="btn btn-secondary">Collection</Link>
         </div>

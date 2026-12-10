@@ -84,7 +84,7 @@ export default function App() {
           }
         />
         <Route
-          path="/ideas"
+          path="/discover"
           element={
             <Protected>
               <RecommendationsPage />

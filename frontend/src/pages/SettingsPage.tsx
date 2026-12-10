@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError } from "../api/client";
+import { downloadExport } from "../api/collection";
 import { HouseholdMembers } from "../components/HouseholdMembers";
+import { ImportPanel } from "../components/ImportPanel";
 import { ModerationPanel } from "../components/ModerationPanel";
 import { useTheme } from "../theme/ThemeContext";
 import { useAuth } from "../auth/AuthContext";
@@ -188,6 +190,35 @@ function HouseholdSection() {
   );
 }
 
+/** Collection data (v0.9.0): the CSV tools moved off the collection screen —
+ * bulk moves are rare, so they live here with the rest of account
+ * management. The import panel keeps its own card and heading. */
+function DataSection() {
+  return (
+    <>
+      <div className="card settings-section">
+        <h2>Export</h2>
+        <p className="form-hint">
+          Download your collection as a CSV file — every puzzle with brand,
+          title, pieces, status, notes, and tags.
+        </p>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void downloadExport("csv")}
+          >
+            Export CSV
+          </button>
+        </div>
+      </div>
+      <div className="settings-section">
+        <ImportPanel />
+      </div>
+    </>
+  );
+}
+
 /** Preferred dark variant picker (spec §10): Blue (default) / AMOLED Black.
  * Applies immediately when the app is currently in a dark theme.
  * Superusers also get the catalog moderation tools (plan §12 Phase 4). */
@@ -226,6 +257,7 @@ export function SettingsPage() {
       </div>
       <ProfileSection />
       <HouseholdSection />
+      <DataSection />
       {user?.is_superuser ? <ModerationPanel /> : null}
     </>
   );

@@ -131,7 +131,8 @@ test.describe("v0.4.0 CSV import", () => {
     const user = await inviteUser(request);
     await loginViaUi(page, user);
 
-    await page.getByRole("button", { name: "Import CSV" }).click();
+    // v0.9.0: import lives on Settings; the panel is always expanded there.
+    await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Import CSV" })).toBeVisible();
 
     // The template downloads for later edits.
@@ -158,7 +159,8 @@ test.describe("v0.4.0 CSV import", () => {
     await expect(page.getByText(/Imported 2 items, 1 row failed/)).toBeVisible();
     await expect(page.getByText(/Row 3: piece_count/)).toBeVisible();
 
-    // onImported reloads the collection: both rows are already listed.
+    // The imported rows are on the collection when we head back.
+    await page.goto("/");
     await expect(page.locator(".item-card").filter({ hasText: first })).toBeVisible();
     await expect(page.locator(".item-card").filter({ hasText: second })).toBeVisible();
   });

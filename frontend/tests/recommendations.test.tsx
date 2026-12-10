@@ -164,7 +164,7 @@ describe("RecommendationsPage", () => {
 });
 
 describe("AppShell", () => {
-  it("links to Ideas for signed-in users", async () => {
+  it("links to Collection and Discover for signed-in users", async () => {
     window.localStorage.setItem(
       "piecekeeper-user",
       JSON.stringify({
@@ -191,6 +191,7 @@ describe("AppShell", () => {
         </AuthProvider>
       </ThemeProvider>,
     );
-    expect(await screen.findByText("Ideas")).toHaveAttribute("href", "/ideas");
+    expect(await screen.findByText("Collection")).toHaveAttribute("href", "/");
+    expect(await screen.findByText("Discover")).toHaveAttribute("href", "/discover");
   });
 });

@@ -13,9 +13,10 @@ community puzzle catalog.
 **Collection**
 - Statuses (unopened, in progress, completed, lent out, traded away,
   wishlist), tags, storage locations, missing pieces, difficulty, notes
-- Search, filter, and sort; card grid and table views
+- Search, filter, and sort; card grid, minimized covers grid, and table
+  views
 - Loans: who borrowed what, and for how long
-- Box images and detail images; CSV import and export
+- Box images and detail images; CSV import and export live in Settings
 - Add by URL: paste a store product link and the add form prefills as an
   unverified hint (JSON-LD → OpenGraph → heuristics, SSRF-guarded fetch);
   a store-published EAN composes with the barcode pipeline like a scan,
@@ -63,8 +64,8 @@ community puzzle catalog.
 - First name on the profile so members read as people, not email prefixes
 
 **Extras**
-- Ideas: ranked what-to-build-next from the wishlist and the shelf, with an
-  optional LLM-written narrative (any OpenAI-compatible endpoint)
+- Discover: ranked what-to-build-next from the wishlist and the shelf, with
+  an optional LLM-written narrative (any OpenAI-compatible endpoint)
 - PWA: installable, offline add queue synced on reconnect, light/dark/AMOLED
   themes
 

@@ -1,5 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +6,18 @@ import { AuthProvider } from "../src/auth/AuthContext";
 import { ThemeProvider } from "../src/theme/ThemeContext";
 import { ImportPanel } from "../src/components/ImportPanel";
 import { CollectionPage } from "../src/pages/CollectionPage";
+import { SettingsPage } from "../src/pages/SettingsPage";
 import { ApiError } from "../src/api/client";
 import type { ImportReportOut } from "../src/api/collection";
+
+vi.mock("../src/api/workspaces", () => ({
+  listWorkspaces: vi.fn(),
+  createWorkspace: vi.fn(),
+  leaveWorkspace: vi.fn(),
+  updateMyMembership: vi.fn(),
+  createWorkspaceInvite: vi.fn(),
+  listMembers: vi.fn(),
+}));
 
 vi.mock("../src/api/collection", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api/collection")>();
@@ -21,6 +30,7 @@ vi.mock("../src/api/collection", async (importOriginal) => {
 });
 
 import { importCollectionCsv, listItems } from "../src/api/collection";
+import { listWorkspaces } from "../src/api/workspaces";
 
 function renderPanel(onImported = () => undefined) {
   return render(
@@ -42,6 +52,7 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(importCollectionCsv).mockReset();
   vi.mocked(listItems).mockReset();
+  vi.mocked(listWorkspaces).mockReset();
 });
 
 describe("ImportPanel", () => {
@@ -93,9 +104,25 @@ describe("ImportPanel", () => {
   });
 });
 
-describe("CollectionPage import toggle", () => {
-  it("opens and closes the import panel from the toolbar", async () => {
-    const user = userEvent.setup();
+describe("Settings: collection data (v0.9.0)", () => {
+  it("shows the import panel and export button on Settings", async () => {
+    vi.mocked(listWorkspaces).mockResolvedValue([]);
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <SettingsPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Import CSV" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Choose CSV file" })).toBeVisible();
+  });
+
+  it("keeps the CSV tools off the collection screen", async () => {
     vi.mocked(listItems).mockResolvedValue({ items: [], total: 0 });
     render(
       <ThemeProvider>
@@ -107,12 +134,8 @@ describe("CollectionPage import toggle", () => {
       </ThemeProvider>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Import CSV" }));
-    expect(await screen.findByRole("heading", { name: "Import CSV" })).toBeVisible();
-
-    await user.click(screen.getByRole("button", { name: "Import CSV" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("heading", { name: "Import CSV" })).toBeNull(),
-    );
+    await screen.findByRole("heading", { name: "Collection" });
+    expect(screen.queryByRole("button", { name: "Import CSV" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
   });
 });

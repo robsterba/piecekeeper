@@ -9,7 +9,7 @@ import {
 // suggestions from seeded history. Seeded via API (the arrange-then-look
 // pattern shared with phases 2-4): a fresh puzzler with a clear brand
 // history, one wishlist candidate that matches it, and one off-profile
-// unopened candidate. The Ideas page must rank the matching wishlist puzzle
+// unopened candidate. The Discover page must rank the matching wishlist puzzle
 // first with an honest reason; the narrative card stays absent while no LLM
 // is configured (narratives are an optional decoration, not the product).
 
@@ -91,7 +91,7 @@ async function addItem(
 }
 
 test.describe("Phase 5: recommendations", () => {
-  test("the Ideas page ranks the matching wishlist puzzle first with a reason", async ({
+  test("the Discover page ranks the matching wishlist puzzle first with a reason", async ({
     page,
     request,
   }) => {
@@ -143,8 +143,8 @@ test.describe("Phase 5: recommendations", () => {
     );
 
     await loginViaUi(page, user);
-    await page.goto("/ideas");
-    await expect(page.getByRole("heading", { name: "Ideas" })).toBeVisible();
+    await page.goto("/discover");
+    await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
 
     // The brand-matched wishlist puzzle leads the list.
     const suggestions = page.locator(".recommendation-list li");

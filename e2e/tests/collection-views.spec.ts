@@ -5,9 +5,10 @@ import {
   type Page,
 } from "@playwright/test";
 
-// v0.3.0 acceptance: the collection opens as an image-forward grid, an
-// entry without an image shows a placeholder, the compact list stays one
-// tap away, and the choice survives a reload (localStorage).
+// v0.3.0/v0.9.0 acceptance: the collection opens as an image-forward
+// grid, an entry without an image shows a placeholder, the minimized
+// covers grid (image + completed badge) stays one tap away, and the choice
+// survives a reload (localStorage).
 
 const ADMIN_EMAIL = "e2e-admin@example.com";
 const ADMIN_PASSWORD = "correct-horse-battery";
@@ -75,17 +76,19 @@ async function loginViaUi(page: Page, user: UserCast): Promise<void> {
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
 }
 
-test.describe("v0.3.0 collection views", () => {
-  test("grid shows images clearly, list stays compact, and the choice persists", async ({
+test.describe("v0.9.0 collection views", () => {
+  test("grid shows images clearly, covers stays minimal, and the choice persists", async ({
     page,
     request,
   }) => {
     const user = await inviteUser(request);
     const withImage = `Fresco ${Math.random().toString(36).slice(2, 7)}`;
     const withoutImage = `Plains ${Math.random().toString(36).slice(2, 7)}`;
-    for (const [title, imageUrl] of [
-      [withImage, BOX_IMAGE],
-      [withoutImage, null],
+    const solved = `Summit ${Math.random().toString(36).slice(2, 7)}`;
+    for (const [title, imageUrl, status] of [
+      [withImage, BOX_IMAGE, "unopened"],
+      [withoutImage, null, "unopened"],
+      [solved, BOX_IMAGE, "completed"],
     ] as const) {
       const added = await request.post("/api/v1/collection/items", {
         headers: { Authorization: `Bearer ${user.accessToken}` },
@@ -96,7 +99,7 @@ test.describe("v0.3.0 collection views", () => {
             piece_count: 1000,
             image_url: imageUrl,
           },
-          status: "unopened",
+          status,
           missing_pieces: 0,
           tags: [],
         },
@@ -118,22 +121,33 @@ test.describe("v0.3.0 collection views", () => {
         .getByText("No image"),
     ).toBeVisible();
 
-    // Switch to the compact list: images disappear, the text stays.
-    await page.getByRole("button", { name: "List" }).click();
-    await expect(page.getByRole("img")).toHaveCount(0);
-    await expect(page.getByText(withImage)).toBeVisible();
+    // Switch to the minimized covers grid: images stay, text disappears,
+    // and only the solved puzzle carries the completed badge.
+    await page.getByRole("button", { name: "Covers" }).click();
+    await expect(page.locator(".mini-card")).toHaveCount(3);
+    await expect(
+      page.getByRole("img", { name: new RegExp(withImage) }),
+    ).toBeVisible();
+    await expect(page.getByText(withImage)).toHaveCount(0);
+    await expect(
+      page.locator(".mini-card").filter({ hasText: "Completed" }),
+    ).toHaveCount(1);
+    await expect(
+      page.locator(".mini-card").filter({ hasText: "No image" }),
+    ).toHaveCount(1);
 
     // The choice survives a reload.
     await page.reload();
     await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
-    await expect(page.getByRole("img")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "List" })).toHaveAttribute(
+    await expect(page.locator(".mini-card")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Covers" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
-    // And switching back restores the grid.
+    // And switching back restores the full grid.
     await page.getByRole("button", { name: "Grid" }).click();
     await expect(img).toBeVisible();
+    await expect(page.getByText(withImage)).toBeVisible();
   });
 });

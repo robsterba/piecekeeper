@@ -4,14 +4,13 @@ import { Link } from "react-router-dom";
 import {
   ITEM_STATUSES,
   STATUS_LABELS,
-  downloadExport,
   listItems,
   type CollectionItemOut,
 } from "../api/collection";
 import { ApiError } from "../api/client";
 import { ActiveTimerCard } from "../components/ActiveTimerCard";
-import { ImportPanel } from "../components/ImportPanel";
 import { ItemCard } from "../components/ItemCard";
+import { MiniCard } from "../components/MiniCard";
 import { ItemsTable, type CollectionSort } from "../components/ItemsTable";
 import { LoansSummary } from "../components/LoansSummary";
 import { SharePanel } from "../components/SharePanel";
@@ -28,13 +27,14 @@ export function CollectionPage() {
   const [queuedCount, setQueuedCount] = useState(getQueuedAdds().length);
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [importing, setImporting] = useState(false);
 
-  // v0.3.0 views: image-forward grid (default) or compact list; the choice
+  // Views: image-forward grid (default), the minimized covers grid
+  // (v0.9.0, replacing the old compact list), or the table. The choice
   // persists so the collection always opens the way it was left.
-  const [view, setView] = useState<"grid" | "list" | "table">(() => {
+  const [view, setView] = useState<"grid" | "mini" | "table">(() => {
     const saved = window.localStorage.getItem(VIEW_KEY);
-    return saved === "list" || saved === "table" ? saved : "grid";
+    if (saved === "mini" || saved === "table") return saved;
+    return saved === "list" ? "mini" : "grid"; // legacy list choice
   });
 
   useEffect(() => {
@@ -132,17 +132,6 @@ export function CollectionPage() {
           >
             Share
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            aria-expanded={importing}
-            onClick={() => setImporting((open) => !open)}
-          >
-            Import CSV
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => void downloadExport("csv")}>
-            Export CSV
-          </button>
           <Link to="/items/new" className="btn">
             Add puzzle
           </Link>
@@ -150,7 +139,6 @@ export function CollectionPage() {
       </div>
 
       {sharing ? <SharePanel kind="collection" /> : null}
-      {importing ? <ImportPanel onImported={() => void load()} /> : null}
 
       {queuedCount > 0 ? (
         <p className="banner banner-info" data-testid="queued-banner">
@@ -212,11 +200,11 @@ export function CollectionPage() {
           </button>
           <button
             type="button"
-            className={`btn btn-secondary btn-small${view === "list" ? " active" : ""}`}
-            aria-pressed={view === "list"}
-            onClick={() => setView("list")}
+            className={`btn btn-secondary btn-small${view === "mini" ? " active" : ""}`}
+            aria-pressed={view === "mini"}
+            onClick={() => setView("mini")}
           >
-            List
+            Covers
           </button>
           <button
             type="button"
@@ -249,10 +237,16 @@ export function CollectionPage() {
 
       {view === "table" ? (
         <ItemsTable items={items} sort={sort} onSortChange={setSort} />
-      ) : (
-        <div className={`collection-grid view-${view}`}>
+      ) : view === "mini" ? (
+        <div className="collection-grid view-mini">
           {items.map((item) => (
-            <ItemCard key={item.id} item={item} variant={view} />
+            <MiniCard key={item.id} item={item} />
+          ))}
+        </div>
+      ) : (
+        <div className="collection-grid view-grid">
+          {items.map((item) => (
+            <ItemCard key={item.id} item={item} />
           ))}
         </div>
       )}

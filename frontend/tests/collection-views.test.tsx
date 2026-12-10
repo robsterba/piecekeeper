@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../src/auth/AuthContext";
 import { ThemeProvider } from "../src/theme/ThemeContext";
 import { ItemCard } from "../src/components/ItemCard";
+import { MiniCard } from "../src/components/MiniCard";
 import { CollectionPage } from "../src/pages/CollectionPage";
 import type { CollectionItemOut } from "../src/api/collection";
 
@@ -76,14 +77,11 @@ beforeEach(() => {
 });
 
 describe("ItemCard views", () => {
-  it("grid variant leads with the box image", () => {
+  it("leads with the box image", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
-        <ItemCard
-          item={makeItem({}, { image_url: "https://example.com/box.jpg" })}
-          variant="grid"
-        />
+        <ItemCard item={makeItem({}, { image_url: "https://example.com/box.jpg" })} />
       </MemoryRouter>
       </AuthProvider>,
     );
@@ -97,7 +95,7 @@ describe("ItemCard views", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
-        <ItemCard item={makeItem()} variant="grid" />
+        <ItemCard item={makeItem()} />
       </MemoryRouter>
       </AuthProvider>,
     );
@@ -109,10 +107,7 @@ describe("ItemCard views", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
-        <ItemCard
-          item={makeItem({}, { image_url: "https://example.com/missing.jpg" })}
-          variant="grid"
-        />
+        <ItemCard item={makeItem({}, { image_url: "https://example.com/missing.jpg" })} />
       </MemoryRouter>
       </AuthProvider>,
     );
@@ -120,50 +115,39 @@ describe("ItemCard views", () => {
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("No image")).toBeVisible();
   });
+});
 
-  it("list variant stays compact with no image", () => {
+describe("MiniCard (covers view)", () => {
+  it("shows only the image with a completed badge for solved puzzles", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
-        <ItemCard
-          item={makeItem({}, { image_url: "https://example.com/box.jpg" })}
-        />
-      </MemoryRouter>
+          <MiniCard item={makeItem({ status: "completed" }, { image_url: "https://example.com/box.jpg" })} />
+        </MemoryRouter>
       </AuthProvider>,
     );
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByText("Blossom Bounty")).toBeVisible();
+    expect(screen.getByRole("img")).toHaveAttribute("src", "https://example.com/box.jpg");
+    expect(screen.getByText("Completed")).toBeVisible();
+    // The minimized tile carries no text beyond the badge.
+    expect(screen.queryByText("Blossom Bounty")).toBeNull();
+  });
+
+  it("shows no badge when the puzzle is not completed", () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <MiniCard item={makeItem({ status: "unopened" }, { image_url: "https://example.com/box.jpg" })} />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(screen.queryByText("Completed")).toBeNull();
   });
 });
 
 describe("CollectionPage view toggle", () => {
-  it("defaults to the grid view and switches to list on demand", async () => {
+  it("defaults to the grid view and switches to covers on demand", async () => {
     const user = userEvent.setup();
-    vi.mocked(listItems).mockResolvedValue({
-      items: [makeItem({}, { image_url: "https://example.com/box.jpg" })],
-      total: 1,
-    });
-    renderPage();
-
-    expect(await screen.findByRole("img")).toBeVisible();
-    const listButton = screen.getByRole("button", { name: "List" });
-    expect(listButton).toHaveAttribute("aria-pressed", "false");
-
-    await user.click(listButton);
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(window.localStorage.getItem("piecekeeper-collection-view")).toBe("list");
-
-    await user.click(screen.getByRole("button", { name: "Grid" }));
-    expect(screen.getByRole("img")).toBeVisible();
-    expect(window.localStorage.getItem("piecekeeper-collection-view")).toBe("grid");
-  });
-
-  it("opens in the list view when that was the last choice", async () => {
-    window.localStorage.setItem("piecekeeper-collection-view", "list");
     vi.mocked(listItems).mockImplementation(async (params) =>
       params && params.status === "lent_out"
         ? { items: [], total: 0 } // the loans summary has its own query
@@ -174,11 +158,65 @@ describe("CollectionPage view toggle", () => {
     );
     renderPage();
 
-    await screen.findByText("Blossom Bounty");
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
+    expect(await screen.findByRole("img")).toBeVisible();
+    expect(screen.getByText("Blossom Bounty")).toBeVisible();
+    const coversButton = screen.getByRole("button", { name: "Covers" });
+    expect(coversButton).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(coversButton);
+    // Covers keeps the image, drops the text.
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(screen.queryByText("Blossom Bounty")).toBeNull();
+    expect(screen.getByRole("button", { name: "Covers" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    expect(window.localStorage.getItem("piecekeeper-collection-view")).toBe("mini");
+
+    await user.click(screen.getByRole("button", { name: "Grid" }));
+    expect(screen.getByText("Blossom Bounty")).toBeVisible();
+    expect(window.localStorage.getItem("piecekeeper-collection-view")).toBe("grid");
+  });
+
+  it("opens in the covers view when that was the last choice", async () => {
+    window.localStorage.setItem("piecekeeper-collection-view", "mini");
+    vi.mocked(listItems).mockImplementation(async (params) =>
+      params && params.status === "lent_out"
+        ? { items: [], total: 0 } // the loans summary has its own query
+        : {
+            items: [makeItem({ status: "completed" }, { image_url: "https://example.com/box.jpg" })],
+            total: 1,
+          },
+    );
+    renderPage();
+
+    await screen.findByRole("img");
+    expect(screen.queryByText("Blossom Bounty")).toBeNull();
+    // The status filter's <option>Completed</option> is not the badge.
+    expect(screen.getByText("Completed", { selector: ".mini-card-badge" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Covers" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("migrates the legacy list choice to covers", async () => {
+    window.localStorage.setItem("piecekeeper-collection-view", "list");
+    vi.mocked(listItems).mockImplementation(async (params) =>
+      params && params.status === "lent_out"
+        ? { items: [], total: 0 }
+        : {
+            items: [makeItem({}, { image_url: "https://example.com/box.jpg" })],
+            total: 1,
+          },
+    );
+    renderPage();
+
+    await screen.findByRole("img");
+    expect(screen.getByRole("button", { name: "Covers" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(window.localStorage.getItem("piecekeeper-collection-view")).toBe("mini");
   });
 });
