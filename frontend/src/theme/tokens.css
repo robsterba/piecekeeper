@@ -7,44 +7,44 @@
   color-scheme: light;
 
   /* Surfaces */
-  --bg-page:        #E7ECEF;  /* platinum page background */
+  --bg-page:        #F4EFE9;  /* blush cream page background */
   --bg-surface:     #FFFFFF;  /* cards, panels (near-neutral, derived) */
-  --bg-surface-alt: #F5F8FA;  /* subtle raised areas, inputs */
-  --bg-inset:       #D3DCE3;  /* wells, code blocks, pressed states */
+  --bg-surface-alt: #FAF6F0;  /* subtle raised areas, inputs */
+  --bg-inset:       #E3DBD2;  /* wells, code blocks, pressed states */
 
   /* Text */
   --text-primary:   #274C77;
-  --text-secondary: #8B8C89;
-  --text-disabled:  #B4B7B3;
-  --text-inverse:   #E7ECEF;  /* text on dark fills */
+  --text-secondary: #90897D;
+  --text-disabled:  #B8B1A4;
+  --text-inverse:   #F9F4EF;  /* text on dark fills */
 
   /* Brand / accents */
-  --accent:         #274C77;  /* primary buttons, links, active nav */
-  --accent-hover:   #6096BA;
-  --accent-pressed: #1F3D5E;
-  --accent-border:  #6096BA;
-  --on-accent:      #E7ECEF;
+  --accent:         #C9437A;  /* primary buttons, links, active nav */
+  --accent-hover:   #B23364;
+  --accent-pressed: #9A2A55;
+  --accent-border:  #B7396B;
+  --on-accent:      #FFFFFF;
 
   /* Highlights */
   --highlight:      #A3CEF1;  /* selected rows, info chips */
-  --highlight-soft: #D9EAF8;
+  --highlight-soft: #F6DDE8;  /* soft rose wash */
 
   /* Lines & dividers */
   --border-default: #6096BA;
-  --border-subtle:  #C5CDD4;
+  --border-subtle:  #D3C8BB;
 
   /* Status (derived harmonized neutrals) */
-  --success:        #4C6B57;
-  --success-strong: #2E855A;  /* solid overlays on photos (covers check) */
-  --warning:        #8A6D3B;
-  --danger:         #8C3A3A;
-  --info:           #6096BA;
+  --success:        #2E9157;
+  --success-strong: #2FA860;  /* solid overlays on photos (covers check) */
+  --warning:        #D1971F;
+  --danger:         #D9503F;
+  --info:           #3E97D5;
 
   /* Elevation & focus */
-  --shadow-sm: 0 1px 2px rgba(39, 76, 119, 0.15);
-  --shadow-md: 0 4px 12px rgba(39, 76, 119, 0.18);
-  --shadow-lg: 0 12px 32px rgba(39, 76, 119, 0.22);
-  --focus-ring: 0 0 0 3px rgba(96, 150, 186, 0.50);
+  --shadow-sm: 0 1px 2px rgba(85, 65, 45, 0.15);
+  --shadow-md: 0 4px 12px rgba(85, 65, 45, 0.18);
+  --shadow-lg: 0 12px 32px rgba(85, 65, 45, 0.22);
+  --focus-ring: 0 0 0 3px rgba(201, 67, 122, 0.45);
 }
 
 /* Dark / night theme (dusk blue) */
@@ -64,11 +64,11 @@
   --text-inverse:   #274C77;  /* text on light fills */
 
   /* Brand / accents (accent inverts: light fill, dark text) */
-  --accent:         #A3CEF1;
-  --accent-hover:   #C6E2F7;
-  --accent-pressed: #8FBDE4;
-  --accent-border:  #6096BA;
-  --on-accent:      #274C77;
+  --accent:         #F08FB0;
+  --accent-hover:   #F7A6C2;
+  --accent-pressed: #DB7A9C;
+  --accent-border:  #B84E6F;
+  --on-accent:      #33121D;
 
   /* Highlights */
   --highlight:      #A3CEF1;
@@ -79,17 +79,17 @@
   --border-subtle:  #46688B;
 
   /* Status (brightened for dark backgrounds) */
-  --success:        #7FA891;
+  --success:        #5FC68E;
   --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
-  --warning:        #C9A56A;
-  --danger:         #C97A7A;
+  --warning:        #EDB559;
+  --danger:         #EF8585;
   --info:           #A3CEF1;
 
   /* Elevation & focus */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --focus-ring: 0 0 0 3px rgba(163, 206, 241, 0.40);
+  --focus-ring: 0 0 0 3px rgba(240, 143, 176, 0.45);
 }
 
 /* AMOLED / true black theme */
@@ -109,10 +109,10 @@
   --text-inverse:   #000000;  /* text on light fills */
 
   /* Brand / accents (icy blue fill, black text) */
-  --accent:         #A3CEF1;
-  --accent-hover:   #C6E2F7;
-  --accent-pressed: #8FBDE4;
-  --accent-border:  #6096BA;
+  --accent:         #F08FB0;
+  --accent-hover:   #F7A6C2;
+  --accent-pressed: #DB7A9C;
+  --accent-border:  #B84E6F;
   --on-accent:      #000000;
 
   /* Highlights */
@@ -124,15 +124,15 @@
   --border-subtle:  #1C242C;
 
   /* Status (same brightened neutrals as the dusk-blue dark theme) */
-  --success:        #7FA891;
+  --success:        #5FC68E;
   --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
-  --warning:        #C9A56A;
-  --danger:         #C97A7A;
+  --warning:        #EDB559;
+  --danger:         #EF8585;
   --info:           #A3CEF1;
 
   /* Elevation & focus */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.60);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.70);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.85);
-  --focus-ring: 0 0 0 3px rgba(163, 206, 241, 0.40);
+  --focus-ring: 0 0 0 3px rgba(240, 143, 176, 0.45);
 }

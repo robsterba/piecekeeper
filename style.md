@@ -31,23 +31,26 @@ recipes.
 
 ## 1. Brand palette
 
-Five core colors; everything else is derived.
+Six core colors; everything else is derived.
 
 | Hex       | Name        | Role                                              |
 |-----------|-------------|---------------------------------------------------|
-| `#E7ECEF` | Platinum    | Day page background / night text                   |
-| `#274C77` | Dusk Blue   | Night page background / day primary accent & text  |
-| `#6096BA` | Steel Blue  | Secondary accent, borders, hover                   |
-| `#A3CEF1` | Icy Blue    | Highlights, night accent fills (with dusk-blue text) |
-| `#8B8C89` | Grey Olive  | Muted/secondary text (day theme)                  |
+| `#F4EFE9` | Blush Cream | Day page background                               |
+| `#274C77` | Dusk Blue   | Day ink (text) & night page background            |
+| `#C9437A` | Garden Rose | Primary accent: buttons, links, active nav, wishlist |
+| `#6096BA` | Steel Blue  | Structural borders, info tone                    |
+| `#A3CEF1` | Hydrangea   | Night secondary text, highlights                 |
+| `#2E9157` | Leaf Green  | Success/completed (statuses below)               |
 
-Design language: cool, calm, blue-forward. The day theme is a platinum page
-with dusk-blue text and primary accents. The night theme inverts to a
-dusk-blue page with platinum text and icy-blue accent fills carrying
-dusk-blue text (inverted accent). The AMOLED theme keeps the brand identity
-on a true-black page: same icy-blue accents and brightened status neutrals,
-near-black surfaces. Status colors are desaturated neutrals — never fully
-saturated web-blue/green/red.
+Design language: a summer garden, photo-first. The day theme is a
+blush-cream page with dusk-blue ink and garden-rose primary accents; status
+colors are confident mid-saturation garden hues (leaf green, marigold,
+poppy, hydrangea sky) so the collection reads at a glance. The night theme
+keeps the dusk-blue page with platinum text, but accent fills turn rose
+with deep-berry text. The AMOLED theme keeps the brand identity on a
+true-black page with the same rose accents and brightened statuses. Box
+art carries the vibrancy; the chrome frames it, and semantics stay vivid
+without ever going neon.
 
 Every app ships **three themes**: light, dark (dusk blue), and amoled
 (true black). See [Theme switching](#10-theme-switching).
@@ -63,48 +66,140 @@ variables only.
 ### Light / day theme (default)
 
 ```css
+/* Light / day theme (default) */
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
   /* Surfaces */
-  --bg-page:        #E7ECEF;  /* platinum page background */
+  --bg-page:        #F4EFE9;  /* blush cream page background */
   --bg-surface:     #FFFFFF;  /* cards, panels (near-neutral, derived) */
-  --bg-surface-alt: #F5F8FA;  /* subtle raised areas, inputs */
-  --bg-inset:       #D3DCE3;  /* wells, code blocks, pressed states */
+  --bg-surface-alt: #FAF6F0;  /* subtle raised areas, inputs */
+  --bg-inset:       #E3DBD2;  /* wells, code blocks, pressed states */
 
   /* Text */
   --text-primary:   #274C77;
-  --text-secondary: #8B8C89;
-  --text-disabled:  #B4B7B3;
-  --text-inverse:   #E7ECEF;  /* text on dark fills */
+  --text-secondary: #90897D;
+  --text-disabled:  #B8B1A4;
+  --text-inverse:   #F9F4EF;  /* text on dark fills */
 
   /* Brand / accents */
-  --accent:         #274C77;  /* primary buttons, links, active nav */
-  --accent-hover:   #6096BA;
-  --accent-pressed: #1F3D5E;
-  --accent-border:  #6096BA;
-  --on-accent:      #E7ECEF;
+  --accent:         #C9437A;  /* primary buttons, links, active nav */
+  --accent-hover:   #B23364;
+  --accent-pressed: #9A2A55;
+  --accent-border:  #B7396B;
+  --on-accent:      #FFFFFF;
 
   /* Highlights */
   --highlight:      #A3CEF1;  /* selected rows, info chips */
-  --highlight-soft: #D9EAF8;
+  --highlight-soft: #F6DDE8;  /* soft rose wash */
 
   /* Lines & dividers */
   --border-default: #6096BA;
-  --border-subtle:  #C5CDD4;
+  --border-subtle:  #D3C8BB;
 
   /* Status (derived harmonized neutrals) */
-  --success:        #4C6B57;
-  --warning:        #8A6D3B;
-  --danger:         #8C3A3A;
-  --info:           #6096BA;
+  --success:        #2E9157;
+  --success-strong: #2FA860;  /* solid overlays on photos (covers check) */
+  --warning:        #D1971F;
+  --danger:         #D9503F;
+  --info:           #3E97D5;
 
   /* Elevation & focus */
-  --shadow-sm: 0 1px 2px rgba(39, 76, 119, 0.15);
-  --shadow-md: 0 4px 12px rgba(39, 76, 119, 0.18);
-  --shadow-lg: 0 12px 32px rgba(39, 76, 119, 0.22);
-  --focus-ring: 0 0 0 3px rgba(96, 150, 186, 0.50);
+  --shadow-sm: 0 1px 2px rgba(85, 65, 45, 0.15);
+  --shadow-md: 0 4px 12px rgba(85, 65, 45, 0.18);
+  --shadow-lg: 0 12px 32px rgba(85, 65, 45, 0.22);
+  --focus-ring: 0 0 0 3px rgba(201, 67, 122, 0.45);
+}
+
+/* Dark / night theme (dusk blue) */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-page:        #274C77;  /* dusk blue page background */
+  --bg-surface:     #2F587F;  /* cards, panels (derived raised tone) */
+  --bg-surface-alt: #37628C;  /* subtle raised areas, inputs */
+  --bg-inset:       #1F3A5C;  /* wells, code blocks, pressed states */
+
+  /* Text */
+  --text-primary:   #E7ECEF;
+  --text-secondary: #A3CEF1;
+  --text-disabled:  #7E93AA;
+  --text-inverse:   #274C77;  /* text on light fills */
+
+  /* Brand / accents (accent inverts: light fill, dark text) */
+  --accent:         #F08FB0;
+  --accent-hover:   #F7A6C2;
+  --accent-pressed: #DB7A9C;
+  --accent-border:  #B84E6F;
+  --on-accent:      #33121D;
+
+  /* Highlights */
+  --highlight:      #A3CEF1;
+  --highlight-soft: #3F6D97;
+
+  /* Lines & dividers */
+  --border-default: #6096BA;
+  --border-subtle:  #46688B;
+
+  /* Status (brightened for dark backgrounds) */
+  --success:        #5FC68E;
+  --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
+  --warning:        #EDB559;
+  --danger:         #EF8585;
+  --info:           #A3CEF1;
+
+  /* Elevation & focus */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 3px rgba(240, 143, 176, 0.45);
+}
+
+/* AMOLED / true black theme */
+[data-theme="amoled"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-page:        #000000;
+  --bg-surface:     #0A0C0E;
+  --bg-surface-alt: #14181C;
+  --bg-inset:       #050607;
+
+  /* Text */
+  --text-primary:   #E7ECEF;
+  --text-secondary: #A3CEF1;
+  --text-disabled:  #5E6B76;
+  --text-inverse:   #000000;  /* text on light fills */
+
+  /* Brand / accents (icy blue fill, black text) */
+  --accent:         #F08FB0;
+  --accent-hover:   #F7A6C2;
+  --accent-pressed: #DB7A9C;
+  --accent-border:  #B84E6F;
+  --on-accent:      #000000;
+
+  /* Highlights */
+  --highlight:      #A3CEF1;
+  --highlight-soft: #16222E;
+
+  /* Lines & dividers */
+  --border-default: #3D4C5A;
+  --border-subtle:  #1C242C;
+
+  /* Status (same brightened neutrals as the dusk-blue dark theme) */
+  --success:        #5FC68E;
+  --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
+  --warning:        #EDB559;
+  --danger:         #EF8585;
+  --info:           #A3CEF1;
+
+  /* Elevation & focus */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.60);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.70);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.85);
+  --focus-ring: 0 0 0 3px rgba(240, 143, 176, 0.45);
 }
 ```
 
