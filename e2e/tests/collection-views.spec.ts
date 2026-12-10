@@ -7,7 +7,7 @@ import {
 
 // v0.3.0/v0.9.0 acceptance: the collection opens as an image-forward
 // grid, an entry without an image shows a placeholder, the minimized
-// covers grid (image + completed badge) stays one tap away, and the choice
+// covers grid (image + completed check) stays one tap away, and the choice
 // survives a reload (localStorage).
 
 const ADMIN_EMAIL = "e2e-admin@example.com";
@@ -129,9 +129,14 @@ test.describe("v0.9.0 collection views", () => {
       page.getByRole("img", { name: new RegExp(withImage) }),
     ).toBeVisible();
     await expect(page.getByText(withImage)).toHaveCount(0);
+    // The solved tile carries the check; the others carry nothing.
     await expect(
-      page.locator(".mini-card").filter({ hasText: "Completed" }),
+      page.locator(".mini-card").filter({ has: page.locator(".mini-card-badge") }),
     ).toHaveCount(1);
+    await expect(page.locator(".mini-card-badge")).toHaveAttribute(
+      "aria-label",
+      "Completed",
+    );
     await expect(
       page.locator(".mini-card").filter({ hasText: "No image" }),
     ).toHaveCount(1);

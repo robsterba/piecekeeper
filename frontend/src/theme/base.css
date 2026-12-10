@@ -331,13 +331,24 @@ main {
 }
 .mini-card:hover { box-shadow: var(--shadow-md); }
 .mini-card .item-card-image { border-radius: 0; }
+/* Solid check mark over the cover: the overlay-strength success green with
+   the page background as the mark and a thin page-colored ring, so it
+   stays legible over any box art in every theme. */
 .mini-card-badge {
   position: absolute;
   left: 6px;
   bottom: 6px;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--success-strong);
+  color: var(--bg-page);
+  box-shadow: 0 0 0 2px var(--bg-page), var(--shadow-sm);
 }
+.mini-card-badge svg { width: 13px; height: 13px; display: block; }
 .view-toggle {
   display: flex;
   gap: 4px;

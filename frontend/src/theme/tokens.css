@@ -35,6 +35,7 @@
 
   /* Status (derived harmonized neutrals) */
   --success:        #4C6B57;
+  --success-strong: #2E855A;  /* solid overlays on photos (covers check) */
   --warning:        #8A6D3B;
   --danger:         #8C3A3A;
   --info:           #6096BA;
@@ -79,6 +80,7 @@
 
   /* Status (brightened for dark backgrounds) */
   --success:        #7FA891;
+  --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
   --warning:        #C9A56A;
   --danger:         #C97A7A;
   --info:           #A3CEF1;
@@ -123,6 +125,7 @@
 
   /* Status (same brightened neutrals as the dusk-blue dark theme) */
   --success:        #7FA891;
+  --success-strong: #5FC68E;  /* solid overlays on photos (covers check) */
   --warning:        #C9A56A;
   --danger:         #C97A7A;
   --info:           #A3CEF1;

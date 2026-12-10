@@ -118,7 +118,7 @@ describe("ItemCard views", () => {
 });
 
 describe("MiniCard (covers view)", () => {
-  it("shows only the image with a completed badge for solved puzzles", () => {
+  it("shows only the image with a completed check for solved puzzles", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
@@ -126,13 +126,15 @@ describe("MiniCard (covers view)", () => {
         </MemoryRouter>
       </AuthProvider>,
     );
-    expect(screen.getByRole("img")).toHaveAttribute("src", "https://example.com/box.jpg");
-    expect(screen.getByText("Completed")).toBeVisible();
-    // The minimized tile carries no text beyond the badge.
+    expect(
+      screen.getByRole("img", { name: "Ravensburger Blossom Bounty" }),
+    ).toHaveAttribute("src", "https://example.com/box.jpg");
+    // The completed mark is a check with an accessible name, not text.
+    expect(screen.getByRole("img", { name: "Completed" })).toBeVisible();
     expect(screen.queryByText("Blossom Bounty")).toBeNull();
   });
 
-  it("shows no badge when the puzzle is not completed", () => {
+  it("shows no check when the puzzle is not completed", () => {
     render(
       <AuthProvider>
         <MemoryRouter>
@@ -140,8 +142,8 @@ describe("MiniCard (covers view)", () => {
         </MemoryRouter>
       </AuthProvider>,
     );
-    expect(screen.getByRole("img")).toBeVisible();
-    expect(screen.queryByText("Completed")).toBeNull();
+    expect(screen.getByRole("img", { name: "Ravensburger Blossom Bounty" })).toBeVisible();
+    expect(screen.queryByRole("img", { name: "Completed" })).toBeNull();
   });
 });
 
@@ -190,10 +192,9 @@ describe("CollectionPage view toggle", () => {
     );
     renderPage();
 
-    await screen.findByRole("img");
+    await screen.findByRole("img", { name: "Ravensburger Blossom Bounty" });
     expect(screen.queryByText("Blossom Bounty")).toBeNull();
-    // The status filter's <option>Completed</option> is not the badge.
-    expect(screen.getByText("Completed", { selector: ".mini-card-badge" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Completed" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Covers" })).toHaveAttribute(
       "aria-pressed",
       "true",
