@@ -499,7 +499,7 @@ main {
   background: var(--bg-surface);
 }
 .banner-info { border-left: 4px solid var(--accent); }
-.banner-ok { border-left: 4px solid #3E7C4A; }
+.banner-ok { border-left: 4px solid var(--success); }
 
 .scan-video-wrap {
   position: relative;
