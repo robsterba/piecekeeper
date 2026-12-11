@@ -287,12 +287,31 @@ main {
 /* Filter bar */
 .filter-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: wrap; /* small screens wrap; desktop sizes below fit one row */
+  align-items: center;
   gap: 8px;
   margin-bottom: 16px;
 }
-.filter-bar input,
-.filter-bar select { min-width: 140px; }
+/* One compact row: the search field soaks up the spare width; every other
+   control keeps just enough room for its content (accessible names live
+   in the aria-labels, so short widths lose nothing). */
+.filter-bar input[type="search"] {
+  flex: 1 1 150px;
+  min-width: 130px;
+}
+.filter-bar input[type="number"] {
+  flex: 0 0 auto;
+  width: 88px;
+  min-width: 0;
+}
+.filter-bar input[type="text"] {
+  flex: 0 1 110px;
+  min-width: 0;
+}
+.filter-bar select {
+  flex: 0 0 auto;
+  min-width: 0;
+}
 
 /* Collection grid */
 .collection-grid {
@@ -536,8 +555,11 @@ main {
 /* Mobile: single column, big touch targets */
 @media (max-width: 480px) {
   .form-row { flex-direction: column; gap: 14px; }
-  .filter-bar input,
+  .filter-bar input[type="search"],
+  .filter-bar input[type="text"],
   .filter-bar select { flex: 1 1 100%; }
+  /* The piece bounds pair up on one row instead of two tall fields. */
+  .filter-bar input[type="number"] { flex: 1 1 calc(50% - 4px); width: auto; }
   .page-head { align-items: flex-start; flex-direction: column; }
 }
 
