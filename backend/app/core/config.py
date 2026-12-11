@@ -13,7 +13,10 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://piecekeeper:piecekeeper@localhost:5432/piecekeeper"
     jwt_secret: str = ""
-    registration_mode: Literal["invite", "open"] = "invite"
+    # "open" (default): anyone can register; an invite token only joins a
+    # family/shared catalog. "invite": every sign-up needs a valid token
+    # (closed instance).
+    registration_mode: Literal["invite", "open"] = "open"
     access_token_ttl_seconds: int = 900
     refresh_token_ttl_seconds: int = 2_592_000  # 30 days
     cors_origins: list[str] = []

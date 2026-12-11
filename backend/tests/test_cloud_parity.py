@@ -89,7 +89,9 @@ async def test_app_boots_under_cloud_compose_env(migrated_db, monkeypatch):
                 "/api/v1/auth/register", json={"email": email, "password": "password123"}
             )
             assert response.status_code == 201, response.text
-            assert response.json()["is_superuser"] is False  # open mode: no bootstrap
+            # Not the first account on this DB (the auth suite ran first), so
+            # the fresh-database bootstrap does not apply.
+            assert response.json()["is_superuser"] is False
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()

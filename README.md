@@ -76,8 +76,11 @@ cp .env.example .env        # edit secrets
 docker compose up --build   # app on http://localhost:8000 (API_PORT)
 ```
 
-First registration becomes the superuser (invite mode). Subsequent users join
-by invite only (`REGISTRATION_MODE=invite`).
+Registration is open by default: anyone can create an account, and an invite
+token is only needed to join a family/shared catalog. The first account
+created on a fresh database becomes the superuser (the instance owner). Set
+`REGISTRATION_MODE=invite` for a closed instance where every sign-up
+requires a token.
 
 Interactive API docs live at `/api/docs`; the SPA is served by the api
 container with history-mode fallback, so the PWA works without CORS setup.
@@ -106,7 +109,7 @@ All knobs live in `.env` (see `.env.example` for the full annotated list):
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| `REGISTRATION_MODE` | `invite` | First registration becomes the superuser |
+| `REGISTRATION_MODE` | `open` | `invite` = closed instance (every sign-up needs a token); otherwise tokens only join a family catalog |
 | `API_PORT` | `8000` | Host port for the api container |
 | `STORAGE_BACKEND` | `local` | `local` volume or `s3`/`minio` |
 | `LOOKUP_PROVIDERS` | `[]` | Barcode adapter names in priority order; none ship by default |

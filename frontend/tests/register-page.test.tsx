@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("RegisterPage", () => {
-  it("renders the invite token field", () => {
+  it("renders the invite token field as optional", () => {
     render(
       <ThemeProvider>
         <AuthProvider>
@@ -57,6 +57,10 @@ describe("RegisterPage", () => {
       </ThemeProvider>,
     );
     expect(screen.getByLabelText(/invite token/i)).toBeVisible();
+    // Open registration is the default: the token only joins a family.
+    expect(
+      screen.getByText(/only needed to join a family/i),
+    ).toBeVisible();
   });
 
   it("sends the invite token with the registration", async () => {

@@ -17,9 +17,12 @@ MIN_PASSWORD_LENGTH = 8
 class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     """User lifecycle with PieceKeeper's registration rules.
 
-    REGISTRATION_MODE=invite: the very first registration bootstraps the
-    superuser; afterwards a valid invite token is required. REGISTRATION_MODE=open
-    (cloud): anyone can register.
+    The very first registration on a fresh database bootstraps the instance
+    owner (superuser) in both modes. Afterwards REGISTRATION_MODE decides who
+    may join: "open" (default) lets anyone register — an invite token is then
+    optional and, when supplied, joins the new user to the inviter's family
+    catalog immediately. "invite" requires a valid token for every sign-up
+    (a closed instance).
     """
 
     def __init__(self, *args, **kwargs) -> None:
@@ -48,25 +51,24 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         session: AsyncSession = self.user_db.session  # type: ignore[attr-defined]
         invite_token = getattr(user_create, "invite_token", None)
 
-        if settings.registration_mode == "invite":
-            user_count = (
-                await session.execute(select(func.count()).select_from(User))
-            ).scalar_one()
-            if user_count == 0:
-                self._is_bootstrap = True
-            else:
-                if not invite_token:
-                    raise HTTPException(
-                        status.HTTP_422_UNPROCESSABLE_ENTITY,
-                        detail="REGISTRATION_INVITE_REQUIRED",
-                    )
-                invite = await workspace_service.validate_invite_token(session, invite_token)
-                if invite is None:
-                    raise HTTPException(
-                        status.HTTP_403_FORBIDDEN,
-                        detail="REGISTRATION_INVITE_INVALID",
-                    )
-                self._invite_id = invite.id
+        invite = None
+        if invite_token:
+            invite = await workspace_service.validate_invite_token(session, invite_token)
+            if invite is None:
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    detail="REGISTRATION_INVITE_INVALID",
+                )
+            self._invite_id = invite.id
+
+        user_count = (await session.execute(select(func.count()).select_from(User))).scalar_one()
+        if user_count == 0:
+            self._is_bootstrap = True
+        elif settings.registration_mode == "invite" and invite is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="REGISTRATION_INVITE_REQUIRED",
+            )
 
         user = await super().create(user_create, safe=safe, request=request)
         if self._is_bootstrap:

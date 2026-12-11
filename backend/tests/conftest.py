@@ -81,7 +81,7 @@ def _email(prefix: str) -> str:
 
 @pytest.fixture(scope="session")
 async def admin(api):
-    """The first registered user: becomes the superuser (invite-mode bootstrap).
+    """The first registered user: becomes the superuser (fresh-DB bootstrap).
 
     Every registration test depends on this fixture, so ordering stays
     deterministic across the suite.

@@ -107,7 +107,7 @@ export function RegisterPage() {
           value={inviteToken}
           onChange={(e) => setInviteToken(e.target.value)}
         />
-        <span className="form-hint">Required on invite-only instances</span>
+        <span className="form-hint">Only needed to join a family/shared catalog</span>
       </label>
       <button className="btn" type="submit" disabled={busy}>
         {busy ? "Creating account…" : "Register"}

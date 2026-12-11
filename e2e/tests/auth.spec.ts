@@ -21,8 +21,9 @@ const ADMIN_EMAIL = "e2e-admin@example.com";
 const ADMIN_PASSWORD = "correct-horse-battery";
 
 async function ensureAdmin(request: APIRequestContext) {
-  // On a fresh DB this is the invite-mode bootstrap; afterwards a 400
-  // (already exists) is fine — the login that follows is what matters.
+  // On a fresh DB this is the first-account bootstrap (instance superuser,
+  // both registration modes); afterwards a 400 (already exists) is fine —
+  // the login that follows is what matters.
   await request.post("/api/v1/auth/register", {
     data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
   });
@@ -128,6 +129,21 @@ test("register with an invite token, then log in again after logout", async ({
   await page.getByLabel("Password").fill("longenough123");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
+});
+
+test("sign up without an invite code", async ({ page }) => {
+  // Open registration is the default: a name, email, and password are all
+  // an account needs. Invite tokens exist to join a family/shared catalog.
+  const email = `e2e-${test.info().project.name}-${Date.now()}${test.info().retry}@example.com`;
+
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Robin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("longenough123");
+  await page.getByRole("button", { name: "Register" }).click();
+
+  await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
+  await expect(page.locator(".version-badge")).toHaveText(`v${APP_VERSION}`);
 });
 
 test("login rejects a wrong password with a friendly error", async ({

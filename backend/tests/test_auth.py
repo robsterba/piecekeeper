@@ -236,7 +236,13 @@ async def test_refresh_rejected_for_inactive_user(api, admin):
 
 
 async def test_registration_mode_open(api, admin, monkeypatch):
-    """Cloud mode: open registration, no bootstrap superuser, users exist."""
+    """Open mode: anyone registers without a token; a supplied token is
+    still honored (family join) and a bad one still rejected.
+
+    The session DB already has users, so these registrations are not the
+    first-account bootstrap superuser."""
+    workspace = await personal_workspace(api, admin["tokens"])
+    invite = await create_invite(api, admin["tokens"], workspace["id"])
     monkeypatch.setenv("REGISTRATION_MODE", "open")
     get_settings.cache_clear()
     try:
@@ -245,12 +251,42 @@ async def test_registration_mode_open(api, admin, monkeypatch):
         open_app = create_app()
         transport = ASGITransport(app=open_app)
         async with AsyncClient(transport=transport, base_url="http://test") as c:
+            # No token: anyone can create an account.
             response = await c.post(
                 "/api/v1/auth/register",
                 json={"email": _email("openmode"), "password": "password123"},
             )
             assert response.status_code == 201, response.text
             assert response.json()["is_superuser"] is False
+
+            # A token is optional but honored: it joins the family catalog.
+            joiner = _email("openjoin")
+            response = await c.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": joiner,
+                    "password": "password123",
+                    "invite_token": invite["token"],
+                },
+            )
+            assert response.status_code == 201, response.text
+            tokens = await login(c, joiner, "password123")
+            response = await c.get("/api/v1/workspaces", headers=bearer(tokens))
+            assert response.status_code == 200
+            workspaces = {w["id"]: w for w in response.json()}
+            assert workspaces[workspace["id"]]["role"] == "member"
+
+            # A bogus token is rejected rather than ignored.
+            response = await c.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": _email("openbad"),
+                    "password": "password123",
+                    "invite_token": "not-a-real-token",
+                },
+            )
+            assert response.status_code == 403
+            assert response.json()["detail"] == "REGISTRATION_INVITE_INVALID"
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
