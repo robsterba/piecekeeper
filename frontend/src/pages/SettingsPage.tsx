@@ -2,9 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError } from "../api/client";
 import { downloadExport } from "../api/collection";
+import {
+  deleteFeedback,
+  listFeedback,
+  type FeedbackEntry,
+} from "../api/feedback";
 import { HouseholdMembers } from "../components/HouseholdMembers";
 import { ImportPanel } from "../components/ImportPanel";
 import { ModerationPanel } from "../components/ModerationPanel";
+import { getQuickAddMode, setQuickAddMode, type QuickAddMode } from "../prefs";
 import { useTheme } from "../theme/ThemeContext";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -190,6 +196,108 @@ function HouseholdSection() {
   );
 }
 
+/** Quick Add panels (v0.9.x): what the Quick Add page shows — add by URL,
+ * scan/enter a UPC, or both. A per-device preference, like the collection
+ * view choice, since different devices may favor different flows. */
+function QuickAddSection() {
+  const [mode, setMode] = useState<QuickAddMode>(getQuickAddMode());
+
+  function choose(next: QuickAddMode) {
+    setMode(next);
+    setQuickAddMode(next);
+  }
+
+  const choices: { value: QuickAddMode; label: string; hint: string }[] = [
+    { value: "both", label: "Both", hint: "URL lookup and barcode scanning" },
+    { value: "url", label: "Add by URL only", hint: "Paste a store link" },
+    { value: "scan", label: "Scan / enter UPC only", hint: "Camera or manual barcode" },
+  ];
+
+  return (
+    <div className="card settings-section">
+      <h2>Quick Add options</h2>
+      <p className="form-hint">What the Quick Add page shows.</p>
+      {choices.map(({ value, label, hint }) => (
+        <label key={value} className="choice-row">
+          <input
+            type="radio"
+            name="quick-add-mode"
+            value={value}
+            checked={mode === value}
+            onChange={() => choose(value)}
+          />
+          {label} <span className="muted">({hint})</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Feedback review (superuser): what puzzlers sent from the header box. */
+function FeedbackSection() {
+  const [entries, setEntries] = useState<FeedbackEntry[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listFeedback()
+      .then((list) => {
+        if (!cancelled) setEntries(list);
+      })
+      .catch(() => {
+        if (!cancelled) setEntries([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function onRemove(id: string) {
+    try {
+      await deleteFeedback(id);
+      setEntries((current) => current?.filter((entry) => entry.id !== id) ?? null);
+    } catch {
+      // The list refreshes on the next visit; nothing to show inline.
+    }
+  }
+
+  return (
+    <div className="card settings-section">
+      <h2>Feedback</h2>
+      <p className="form-hint">
+        Bugs, ideas, and questions sent from the header box.
+      </p>
+      {entries === null ? <p className="empty-state">Loading…</p> : null}
+      {entries?.length === 0 ? (
+        <p className="muted">No feedback yet.</p>
+      ) : null}
+      {entries?.map((entry) => (
+        <div key={entry.id} className="feedback-entry">
+          <div className="feedback-meta">
+            <strong>{entry.user.display_name ?? entry.user.email}</strong>{" "}
+            <span className="muted">
+              {KIND_LABELS[entry.kind]} · {new Date(entry.created_at).toLocaleDateString()}
+            </span>
+          </div>
+          <p>{entry.message}</p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={() => void onRemove(entry.id)}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const KIND_LABELS: Record<FeedbackEntry["kind"], string> = {
+  bug: "Bug",
+  idea: "Idea",
+  question: "Question",
+};
+
 /** Collection data (v0.9.0): the CSV tools moved off the collection screen —
  * bulk moves are rare, so they live here with the rest of account
  * management. The import panel keeps its own card and heading. */
@@ -257,8 +365,10 @@ export function SettingsPage() {
       </div>
       <ProfileSection />
       <HouseholdSection />
+      <QuickAddSection />
       <DataSection />
       {user?.is_superuser ? <ModerationPanel /> : null}
+      {user?.is_superuser ? <FeedbackSection /> : null}
     </>
   );
 }

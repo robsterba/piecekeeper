@@ -107,7 +107,7 @@ test.describe("Phase 4: community catalog", () => {
 
     // User B scans the same barcode and sees the unverified community entry.
     await loginViaUi(page, confirmer);
-    await page.getByRole("link", { name: "Scan" }).click();
+    await page.getByRole("link", { name: "Quick Add" }).click();
     await page.getByTestId("manual-barcode").fill(barcode);
     await page.getByRole("button", { name: "Look up" }).click();
 
@@ -153,7 +153,7 @@ test.describe("Phase 4: community catalog", () => {
     await logoutViaUi(page);
 
     await loginViaUi(page, confirmer);
-    await page.getByRole("link", { name: "Scan" }).click();
+    await page.getByRole("link", { name: "Quick Add" }).click();
     await page.getByTestId("manual-barcode").fill(barcode);
     await page.getByRole("button", { name: "Look up" }).click();
     await page.getByRole("button", { name: "Details look right — confirm" }).click();

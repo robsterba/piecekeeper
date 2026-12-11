@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "../src/auth/AuthContext";
 import { ThemeProvider } from "../src/theme/ThemeContext";
-import { ScanPage } from "../src/pages/ScanPage";
+import { ScanPanel } from "../src/components/ScanPanel";
 import type { LookupOut } from "../src/api/catalog";
 
 vi.mock("../src/api/catalog", () => ({
@@ -75,7 +75,7 @@ function renderScan() {
     <ThemeProvider>
       <AuthProvider>
         <MemoryRouter initialEntries={["/scan"]}>
-          <ScanPage />
+          <ScanPanel />
         </MemoryRouter>
       </AuthProvider>
     </ThemeProvider>,
@@ -88,7 +88,7 @@ beforeEach(() => {
   vi.mocked(addItem).mockReset();
 });
 
-describe("ScanPage", () => {
+describe("ScanPanel", () => {
   it("looks up a typed barcode and shows the fast add path on a match", async () => {
     vi.mocked(lookupBarcode).mockResolvedValue(foundLookup);
     vi.mocked(addItem).mockResolvedValue({ id: "item-9" } as never);

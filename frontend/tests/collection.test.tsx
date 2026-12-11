@@ -178,6 +178,19 @@ describe("CollectionPage", () => {
     expect(screen.getAllByRole("link", { name: /add puzzle/i }).length).toBeGreaterThanOrEqual(2);
   });
 
+  it("passes piece-count bounds to the API", async () => {
+    vi.mocked(listItems).mockResolvedValue({ items: [], total: 0 });
+    const user = userEvent.setup();
+    renderPage(<CollectionPage />);
+    await user.type(screen.getByLabelText(/minimum piece count/i), "500");
+    await user.type(screen.getByLabelText(/maximum piece count/i), "1000");
+    await waitFor(() => {
+      expect(listItems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ min_pieces: 500, max_pieces: 1000 }),
+      );
+    });
+  });
+
   it("passes search input to the API", async () => {
     vi.mocked(listItems).mockResolvedValue({ items: [], total: 0 });
     const user = userEvent.setup();

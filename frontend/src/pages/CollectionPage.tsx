@@ -46,6 +46,10 @@ export function CollectionPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [tag, setTag] = useState("");
+  // Piece-count bounds (v0.9.x): a dedicated numeric filter — "find the
+  // 1000-piece puzzles in the closet". Empty means unbounded.
+  const [minPieces, setMinPieces] = useState("");
+  const [maxPieces, setMaxPieces] = useState("");
   const [sort, setSort] = useState<CollectionSort>("created_desc");
   const [offset, setOffset] = useState(0);
 
@@ -57,6 +61,8 @@ export function CollectionPage() {
         q,
         status,
         tag,
+        min_pieces: minPieces ? Number(minPieces) : undefined,
+        max_pieces: maxPieces ? Number(maxPieces) : undefined,
         sort,
         limit: PAGE_SIZE,
         offset,
@@ -68,7 +74,7 @@ export function CollectionPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, status, tag, sort, offset]);
+  }, [q, status, tag, minPieces, maxPieces, sort, offset]);
 
   useEffect(() => {
     void load();
@@ -112,7 +118,7 @@ export function CollectionPage() {
     return () => window.removeEventListener("online", onOnline);
   }, [syncQueue]);
 
-  const hasFilters = q !== "" || status !== "" || tag !== "";
+  const hasFilters = q !== "" || status !== "" || tag !== "" || minPieces !== "" || maxPieces !== "";
   const page = Math.floor(offset / PAGE_SIZE) + 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -171,6 +177,24 @@ export function CollectionPage() {
             </option>
           ))}
         </select>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Min pieces"
+          value={minPieces}
+          onChange={(event) => setMinPieces(event.target.value)}
+          aria-label="Minimum piece count"
+        />
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="Max pieces"
+          value={maxPieces}
+          onChange={(event) => setMaxPieces(event.target.value)}
+          aria-label="Maximum piece count"
+        />
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as CollectionSort)}

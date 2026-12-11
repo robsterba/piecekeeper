@@ -58,6 +58,31 @@ describe("AddItemPage: add by store URL", () => {
     } as never);
   });
 
+  it("opens prefilled when Quick Add hands a store page over as router state", async () => {
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter
+            initialEntries={[
+              { pathname: "/items/new", state: { prefill: foundLookup() } },
+            ]}
+          >
+            <AddItemPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    // Nothing is retyped: the fetched details sit in the form already.
+    expect(screen.getByLabelText(/^brand \*/i)).toHaveValue("Ravensburger");
+    expect(screen.getByLabelText(/^title \*/i)).toHaveValue("The Bookshop");
+    expect(screen.getByLabelText(/pieces \*/i)).toHaveValue(1000);
+    expect(screen.getByLabelText(/^status/i)).toHaveValue("wishlist");
+    const banner = screen.getByTestId("url-banner");
+    expect(banner).toHaveTextContent(/details pulled from the store link/i);
+    expect(lookupUrl).not.toHaveBeenCalled();
+  });
+
   it("prefills the form from a store page and lands on wishlist", async () => {
     vi.mocked(lookupUrl).mockResolvedValue(foundLookup());
     const user = userEvent.setup();

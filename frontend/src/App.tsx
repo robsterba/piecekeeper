@@ -10,7 +10,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { LogCompletionPage } from "./pages/LogCompletionPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { RecommendationsPage } from "./pages/RecommendationsPage";
-import { ScanPage } from "./pages/ScanPage";
+import { QuickAddPage } from "./pages/QuickAddPage";
 import { SharedViewPage } from "./pages/SharedViewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SpeedPage } from "./pages/SpeedPage";
@@ -52,13 +52,15 @@ export default function App() {
           }
         />
         <Route
-          path="/scan"
+          path="/quick-add"
           element={
             <Protected>
-              <ScanPage />
+              <QuickAddPage />
             </Protected>
           }
         />
+        {/* The nav link was "Scan" before Quick Add; keep the old path working. */}
+        <Route path="/scan" element={<Navigate to="/quick-add" replace />} />
         <Route
           path="/items/:id"
           element={

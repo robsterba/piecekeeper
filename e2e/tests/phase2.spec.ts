@@ -108,8 +108,8 @@ test.describe("Phase 2: scanning", () => {
     expect(added.ok()).toBeTruthy();
 
     // Act: scan flow via the manual entry field (same pipeline as the camera).
-    await page.getByRole("link", { name: "Scan" }).click();
-    await expect(page.getByRole("heading", { name: "Scan barcode" })).toBeVisible();
+    await page.getByRole("link", { name: "Quick Add" }).click();
+    await expect(page.getByRole("heading", { name: "Scan or enter UPC" })).toBeVisible();
     await page.getByTestId("manual-barcode").fill(barcode);
     await page.getByRole("button", { name: "Look up" }).click();
 
@@ -129,7 +129,7 @@ test.describe("Phase 2: scanning", () => {
     await loginViaUi(page, user);
 
     const barcode = uniqueBarcode();
-    await page.getByRole("link", { name: "Scan" }).click();
+    await page.getByRole("link", { name: "Quick Add" }).click();
     await page.getByTestId("manual-barcode").fill(barcode);
     await page.getByRole("button", { name: "Look up" }).click();
 
@@ -151,7 +151,7 @@ test.describe("Phase 2: scanning", () => {
     await expect(page.getByRole("heading", { name: marker })).toBeVisible();
 
     // The next scan of the same barcode now finds it.
-    await page.getByRole("link", { name: "Scan" }).click();
+    await page.getByRole("link", { name: "Quick Add" }).click();
     await page.getByTestId("manual-barcode").fill(barcode);
     await page.getByRole("button", { name: "Look up" }).click();
     await expect(page.getByText("Found a match")).toBeVisible();

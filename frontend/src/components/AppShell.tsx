@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { FeedbackDialog } from "./FeedbackDialog";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { VersionBadge } from "./VersionBadge";
 
@@ -25,9 +26,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <>
               <Link to="/">Collection</Link>
               <Link to="/discover">Discover</Link>
-              <Link to="/scan">Scan</Link>
+              <Link to="/quick-add">Quick Add</Link>
               <Link to="/speed">Speed</Link>
               <Link to="/settings">Settings</Link>
+              <FeedbackDialog />
               <button type="button" className="btn-secondary btn" onClick={() => void logout()}>
                 Log out
               </button>

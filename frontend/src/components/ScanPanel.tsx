@@ -38,13 +38,14 @@ function prefillCorrectForm(puzzle: PuzzleOut): CorrectForm {
   };
 }
 
-/** Scan a barcode (plan §6): camera first, manual entry as the always-present
- * fallback. A miss is a normal outcome — the fast manual path keeps the
- * "add in under 30 seconds" promise (§13: "not found" is normal).
+/** The barcode panel of Quick Add (plan §6): camera first, manual entry as
+ * the always-present fallback. A miss is a normal outcome — the fast manual
+ * path keeps the "add in under 30 seconds" promise (§13: "not found" is
+ * normal).
  *
  * Phase 4: an unverified community entry can be confirmed on the spot, or
  * corrected — a non-contributor's correction verifies it (plan §6 step 6). */
-export function ScanPage() {
+export function ScanPanel() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scannerRef = useRef<BarcodeScanner | null>(null);
@@ -243,12 +244,7 @@ export function ScanPage() {
   const barcode = result?.puzzle?.barcode ?? (result ? manual.trim() : null);
 
   return (
-    <div className="page page-narrow">
-      <div className="page-head">
-        <h1>Scan barcode</h1>
-      </div>
-
-      <div className="card form-stack scan-card">
+    <div className="card form-stack scan-card">
         {result ? null : (
           <>
             <div className="scan-video-wrap" data-scan-state={state}>
@@ -506,8 +502,7 @@ export function ScanPage() {
               </Link>
             </p>
           </form>
-        )}
-      </div>
+      )}
     </div>
   );
 }

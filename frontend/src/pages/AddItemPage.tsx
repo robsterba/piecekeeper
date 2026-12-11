@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import {
@@ -10,7 +10,7 @@ import {
   type ItemStatus,
 } from "../api/collection";
 import { listWorkspaces, type WorkspaceOut } from "../api/workspaces";
-import { lookupUrl } from "../api/urlIngest";
+import { lookupUrl, type UrlLookupOut } from "../api/urlIngest";
 import { enqueueAdd, isNetworkError } from "../offline/queue";
 
 const EMPTY = {
@@ -52,16 +52,37 @@ function pickDefaultWorkspace(workspaces: WorkspaceOut[]): string {
   return workspaces.find((w) => w.is_personal)?.id ?? workspaces[0]?.id ?? "";
 }
 
+/** Map a URL lookup onto the form fields — shared by the inline store-URL
+ * field and the Quick Add handoff (router state). Found at a store: the
+ * natural landing status is wishlist. */
+function applyLookup(current: typeof EMPTY, out: UrlLookupOut): typeof EMPTY {
+  return {
+    ...current,
+    brand: out.brand ?? current.brand,
+    title: out.title ?? current.title,
+    piece_count:
+      out.piece_count != null ? String(out.piece_count) : current.piece_count,
+    artist: out.artist ?? current.artist,
+    dimensions: out.dimensions ?? current.dimensions,
+    barcode: out.barcode ?? current.barcode,
+    image_url: out.image_url ?? current.image_url,
+    status: "wishlist" as ItemStatus,
+  };
+}
+
 /** Add a puzzle: brand, title, and piece count carry the flow; the rest is optional. */
 export function AddItemPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   // Prefill from the scan flow (plan §6 step 5): a looked-up barcode rides
-  // along in the query string so manual entry never retypes it.
-  const [form, setForm] = useState(() => ({
-    ...EMPTY,
-    barcode: searchParams.get("barcode") ?? "",
-  }));
+  // along in the query string so manual entry never retypes it. Quick Add
+  // (v0.9.x) hands a fetched store page over as router state the same way.
+  const prefill = (location.state as { prefill?: UrlLookupOut } | null)?.prefill;
+  const [form, setForm] = useState(() => {
+    const base = { ...EMPTY, barcode: searchParams.get("barcode") ?? "" };
+    return prefill && prefill.status === "found" ? applyLookup(base, prefill) : base;
+  });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceOut[] | null>(null);
@@ -91,9 +112,11 @@ export function AddItemPage() {
   // Add-by-URL (build brief): paste a store link, prefill as an unverified
   // hint. A miss is normal and never blocks manual entry.
   const [storeUrl, setStoreUrl] = useState("");
-  const [urlState, setUrlState] = useState<UrlState>("idle");
+  const [urlState, setUrlState] = useState<UrlState>(prefill?.status === "found" ? "found" : "idle");
   const [urlBanner, setUrlBanner] = useState<{ kind: "ok" | "info"; text: string } | null>(
-    null,
+    prefill?.status === "found"
+      ? { kind: "ok", text: "Details pulled from the store link — check them and save." }
+      : null,
   );
 
   function set<K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) {
@@ -109,19 +132,7 @@ export function AddItemPage() {
     try {
       const out = await lookupUrl(url);
       if (out.status === "found") {
-        setForm((current) => ({
-          ...current,
-          brand: out.brand ?? current.brand,
-          title: out.title ?? current.title,
-          piece_count:
-            out.piece_count != null ? String(out.piece_count) : current.piece_count,
-          artist: out.artist ?? current.artist,
-          dimensions: out.dimensions ?? current.dimensions,
-          barcode: out.barcode ?? current.barcode,
-          image_url: out.image_url ?? current.image_url,
-          // Found it at a store: wishlist is the natural landing status.
-          status: "wishlist" as ItemStatus,
-        }));
+        setForm((current) => applyLookup(current, out));
         setUrlState("found");
         setUrlBanner({
           kind: "ok",

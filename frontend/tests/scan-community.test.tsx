@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "../src/auth/AuthContext";
 import { ThemeProvider } from "../src/theme/ThemeContext";
-import { ScanPage } from "../src/pages/ScanPage";
+import { ScanPanel } from "../src/components/ScanPanel";
 import type { LookupOut, PuzzleOut } from "../src/api/catalog";
 
 vi.mock("../src/api/catalog", () => ({
@@ -90,7 +90,7 @@ function renderScan() {
     <ThemeProvider>
       <AuthProvider>
         <MemoryRouter initialEntries={["/scan"]}>
-          <ScanPage />
+          <ScanPanel />
         </MemoryRouter>
       </AuthProvider>
     </ThemeProvider>,
@@ -125,7 +125,7 @@ beforeEach(() => {
   ]);
 });
 
-describe("ScanPage community verification (Phase 4)", () => {
+describe("ScanPanel community verification (Phase 4)", () => {
   it("confirms another puzzler's unverified entry", async () => {
     await scanBarcode(communityLookup(WS_OTHER));
     const updated: PuzzleOut = {
