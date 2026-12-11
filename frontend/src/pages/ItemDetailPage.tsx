@@ -32,6 +32,7 @@ export function ItemDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [borrower, setBorrower] = useState("");
+  const [storage, setStorage] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingPuzzle, setEditingPuzzle] = useState(false);
 
@@ -46,6 +47,7 @@ export function ItemDetailPage() {
       setItem(fetched);
       setCompletions(solved);
       setBorrower(fetched.borrower ?? "");
+      setStorage(fetched.storage_location ?? "");
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not load the puzzle");
     }
@@ -89,6 +91,21 @@ export function ItemDetailPage() {
       setItem(await updateItem(item.id, { borrower: borrower.trim() }));
     } catch (err) {
       setStatusError(err instanceof ApiError ? err.detail : "Could not save the lender");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveStorage() {
+    if (!item) return;
+    setStatusError(null);
+    setSaving(true);
+    try {
+      // Empty clears the location: puzzles move around, and "nowhere
+      // special" is a valid state after a lending or a trade.
+      setItem(await updateItem(item.id, { storage_location: storage.trim() || null }));
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.detail : "Could not save the storage location");
     } finally {
       setSaving(false);
     }
@@ -163,9 +180,6 @@ export function ItemDetailPage() {
           {item.puzzle.barcode ? (
             <div><span className="muted">Barcode</span><span>{item.puzzle.barcode}</span></div>
           ) : null}
-          {item.storage_location ? (
-            <div><span className="muted">Stored at</span><span>{item.storage_location}</span></div>
-          ) : null}
           {item.difficulty_rating ? (
             <div><span className="muted">Difficulty</span><span>{item.difficulty_rating}/5</span></div>
           ) : null}
@@ -178,18 +192,37 @@ export function ItemDetailPage() {
             dates only, times stay per-member private. */}
         <CompletedBy item={item} currentUserId={user?.id} />
 
-        <label>
-          Status
-          <select
-            value={item.status}
-            disabled={saving}
-            onChange={(e) => void changeStatus(e.target.value as ItemStatus)}
+        <div className="form-row detail-edit-row">
+          <label>
+            Status
+            <select
+              value={item.status}
+              disabled={saving}
+              onChange={(e) => void changeStatus(e.target.value as ItemStatus)}
+            >
+              {ITEM_STATUSES.map((s) => (
+                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Stored at
+            <input
+              value={storage}
+              onChange={(e) => setStorage(e.target.value)}
+              placeholder="Shelf, bin, room…"
+              disabled={saving}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={saving || storage === (item.storage_location ?? "")}
+            onClick={() => void onSaveStorage()}
           >
-            {ITEM_STATUSES.map((s) => (
-              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-            ))}
-          </select>
-        </label>
+            Save location
+          </button>
+        </div>
         {item.status === "lent_out" ? (
           <div className="form-row">
             <label>

@@ -177,3 +177,37 @@ test("lent-out flow asks for the lender and shows it on the card", async ({
   await expect(page.locator(".badge-lent_out")).toBeVisible();
   await expect(page.getByText(/Lent out since/)).toBeVisible();
 });
+
+test("storage location sits next to status and persists after reload", async ({
+  page,
+  request,
+}) => {
+  const user = await inviteUser(request);
+  const marker = `Attic ${Math.random().toString(36).slice(2, 7)}`;
+  const created = await request.post("/api/v1/collection/items", {
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+    data: {
+      puzzle: { brand: "Ravensburger", title: marker, piece_count: 1500 },
+      status: "completed",
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const itemId = ((await created.json()) as { id: string }).id;
+
+  await loginViaUi(page, user);
+  await page.goto(`/items/${itemId}`);
+
+  // The storage field shares the row with the status control.
+  await expect(page.getByLabel("Status")).toBeVisible();
+  const storage = page.getByLabel("Stored at");
+  await expect(storage).toHaveValue("");
+
+  // Saving updates in place.
+  await storage.fill("Shelf 3");
+  await page.getByRole("button", { name: "Save location" }).click();
+  await expect(page.getByLabel("Stored at")).toHaveValue("Shelf 3");
+
+  // The location survives a reload — it was persisted server-side.
+  await page.reload();
+  await expect(page.getByLabel("Stored at")).toHaveValue("Shelf 3");
+});

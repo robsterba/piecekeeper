@@ -16,6 +16,7 @@ vi.mock("../src/api/collection", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/api/collection")>()),
   getItem: vi.fn(),
   listCompletions: vi.fn(),
+  updateItem: vi.fn(),
 }));
 
 vi.mock("../src/api/catalog", async (importOriginal) => ({
@@ -34,7 +35,7 @@ vi.mock("../src/api/photos", async (importOriginal) => ({
   uploadPhoto: vi.fn(),
 }));
 
-import { getItem, listCompletions } from "../src/api/collection";
+import { getItem, listCompletions, updateItem } from "../src/api/collection";
 import {
   correctPuzzle,
   listDuplicates,
@@ -294,6 +295,49 @@ describe("ItemDetailPage catalog entry card", () => {
     expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
     expect(screen.getByText(/Unverified entry/)).toBeVisible();
     expect(screen.queryByText(/Details are locked/)).toBeNull();
+  });
+});
+
+describe("ItemDetailPage storage location", () => {
+  it("sits next to the status control and saves on demand", async () => {
+    signIn(false);
+    const item = makeItem(makePuzzle({ verified: false }));
+    vi.mocked(getItem).mockResolvedValue(item);
+    vi.mocked(updateItem).mockResolvedValue({ ...item, storage_location: "Shelf 3" });
+
+    renderDetail();
+
+    const storage = await screen.findByLabelText("Stored at");
+    expect(storage).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save location" })).toBeDisabled();
+
+    await userEvent.type(storage, "Shelf 3");
+    expect(screen.getByRole("button", { name: "Save location" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save location" }));
+
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith("item-1", { storage_location: "Shelf 3" }),
+    );
+    expect(screen.getByLabelText("Stored at")).toHaveValue("Shelf 3");
+  });
+
+  it("clears the location when the field is emptied", async () => {
+    signIn(false);
+    const item = { ...makeItem(makePuzzle({ verified: false })), storage_location: "Shelf 2" };
+    vi.mocked(getItem).mockResolvedValue(item);
+    vi.mocked(updateItem).mockResolvedValue({ ...item, storage_location: null });
+
+    renderDetail();
+
+    const storage = await screen.findByLabelText("Stored at");
+    expect(storage).toHaveValue("Shelf 2");
+    await userEvent.clear(storage);
+    await userEvent.click(screen.getByRole("button", { name: "Save location" }));
+
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith("item-1", { storage_location: null }),
+    );
+    expect(screen.getByLabelText("Stored at")).toHaveValue("");
   });
 });
 

@@ -387,6 +387,10 @@ main {
 .form-row { display: flex; gap: 12px; }
 .form-row label { flex: 1; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Item page: status select and storage input share a row (v0.9.x); the
+   save button bottom-aligns with the inputs and wraps on small screens. */
+.detail-edit-row { flex-wrap: wrap; }
+.detail-edit-row .btn { align-self: flex-end; flex: none; }
 
 /* Detail page */
 .detail-grid {
