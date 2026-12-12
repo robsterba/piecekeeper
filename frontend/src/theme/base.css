@@ -43,7 +43,7 @@ pre { padding: 1rem; overflow-x: auto; }
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem 1.1rem;
+  padding: 0.33rem 0.66rem;
   border-radius: 6px;
   border: 1px solid var(--accent-border);
   background: var(--accent);
@@ -71,7 +71,7 @@ input, select, textarea {
   color: var(--text-primary);
   border: 1px solid var(--border-default);
   border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.3rem 0.45rem;
   font: inherit;
 }
 
@@ -168,7 +168,7 @@ main {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.3rem 0.45rem;
   font-size: 0.85rem;
 }
 
@@ -192,6 +192,18 @@ main {
   background: var(--bg-surface-alt);
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* Admin area: account rows (feedback entries share the surface look) */
+.admin-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--bg-surface-alt);
+  border-radius: 8px;
 }
 
 /* Feedback entries (superuser review in Settings) */
@@ -478,7 +490,7 @@ main {
   border-bottom: 1px solid var(--border-subtle);
 }
 .completion-row:last-child { border-bottom: none; }
-.btn-small { padding: 4px 10px; font-size: 0.8rem; }
+.btn-small { padding: 2.4px 6px; font-size: 0.8rem; }
 .btn-link {
   background: none;
   border: none;
@@ -587,7 +599,7 @@ main {
   position: absolute;
   inset: auto 0 0 0;
   margin: 0;
-  padding: 0.5rem 0.75rem;
+  padding: 0.3rem 0.45rem;
   background: color-mix(in srgb, var(--bg-page) 82%, transparent);
   color: var(--text-primary);
   text-align: center;

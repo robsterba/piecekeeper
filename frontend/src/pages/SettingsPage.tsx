@@ -2,14 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError } from "../api/client";
 import { downloadExport } from "../api/collection";
-import {
-  deleteFeedback,
-  listFeedback,
-  type FeedbackEntry,
-} from "../api/feedback";
 import { HouseholdMembers } from "../components/HouseholdMembers";
 import { ImportPanel } from "../components/ImportPanel";
-import { ModerationPanel } from "../components/ModerationPanel";
 import { getQuickAddMode, setQuickAddMode, type QuickAddMode } from "../prefs";
 import { useTheme } from "../theme/ThemeContext";
 import { useAuth } from "../auth/AuthContext";
@@ -233,71 +227,6 @@ function QuickAddSection() {
   );
 }
 
-/** Feedback review (superuser): what puzzlers sent from the header box. */
-function FeedbackSection() {
-  const [entries, setEntries] = useState<FeedbackEntry[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    listFeedback()
-      .then((list) => {
-        if (!cancelled) setEntries(list);
-      })
-      .catch(() => {
-        if (!cancelled) setEntries([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function onRemove(id: string) {
-    try {
-      await deleteFeedback(id);
-      setEntries((current) => current?.filter((entry) => entry.id !== id) ?? null);
-    } catch {
-      // The list refreshes on the next visit; nothing to show inline.
-    }
-  }
-
-  return (
-    <div className="card settings-section">
-      <h2>Feedback</h2>
-      <p className="form-hint">
-        Bugs, ideas, and questions sent from the header box.
-      </p>
-      {entries === null ? <p className="empty-state">Loading…</p> : null}
-      {entries?.length === 0 ? (
-        <p className="muted">No feedback yet.</p>
-      ) : null}
-      {entries?.map((entry) => (
-        <div key={entry.id} className="feedback-entry">
-          <div className="feedback-meta">
-            <strong>{entry.user.display_name ?? entry.user.email}</strong>{" "}
-            <span className="muted">
-              {KIND_LABELS[entry.kind]} · {new Date(entry.created_at).toLocaleDateString()}
-            </span>
-          </div>
-          <p>{entry.message}</p>
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={() => void onRemove(entry.id)}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const KIND_LABELS: Record<FeedbackEntry["kind"], string> = {
-  bug: "Bug",
-  idea: "Idea",
-  question: "Question",
-};
-
 /** Collection data (v0.9.0): the CSV tools moved off the collection screen —
  * bulk moves are rare, so they live here with the rest of account
  * management. The import panel keeps its own card and heading. */
@@ -329,10 +258,9 @@ function DataSection() {
 
 /** Preferred dark variant picker (spec §10): Blue (default) / AMOLED Black.
  * Applies immediately when the app is currently in a dark theme.
- * Superusers also get the catalog moderation tools (plan §12 Phase 4). */
+ * Instance-wide tools (moderation, feedback, accounts) live in Admin. */
 export function SettingsPage() {
   const { darkVariant, setDarkVariant } = useTheme();
-  const { user } = useAuth();
 
   return (
     <>
@@ -367,8 +295,6 @@ export function SettingsPage() {
       <HouseholdSection />
       <QuickAddSection />
       <DataSection />
-      {user?.is_superuser ? <ModerationPanel /> : null}
-      {user?.is_superuser ? <FeedbackSection /> : null}
     </>
   );
 }

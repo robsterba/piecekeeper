@@ -168,6 +168,34 @@ test.describe("v0.9.2: quick wins", () => {
     await expect(page.getByLabel("Pieces *")).toHaveValue("1000");
   });
 
+  test("the admin area lists accounts and flags admins", async ({
+    page,
+    request,
+  }) => {
+    const user = await inviteUser(request);
+    await loginViaUi(page, user.email, user.password);
+    // Regular puzzlers never see the admin area.
+    await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Collection" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Log out" }).click();
+    await loginViaUi(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await page.getByRole("link", { name: "Admin" }).click();
+
+    // The account list shows both users; the owner's own row has no toggle.
+    await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    const row = page.locator(".admin-user-row").filter({ hasText: user.email });
+    await expect(row).toBeVisible();
+    await expect(row.getByText("User", { selector: ".badge" })).toBeVisible();
+
+    // Promote, then demote — the badge follows.
+    await row.getByRole("button", { name: "Make admin" }).click();
+    await expect(row.getByText("Admin", { selector: ".badge" })).toBeVisible();
+    await row.getByRole("button", { name: "Revoke admin" }).click();
+    await expect(row.getByText("User", { selector: ".badge" })).toBeVisible();
+  });
+
   test("feedback travels from the header box to the superuser's review", async ({
     page,
     request,
@@ -186,10 +214,10 @@ test.describe("v0.9.2: quick wins", () => {
     await expect(page.getByText("Thank you!")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
 
-    // The superuser reviews it in Settings and can clear it.
+    // The superuser reviews it in the admin area and can clear it.
     await page.getByRole("button", { name: "Log out" }).click();
     await loginViaUi(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await page.goto("/settings");
+    await page.goto("/admin");
     const entry = page.locator(".feedback-entry").filter({ hasText: marker });
     await expect(entry).toBeVisible();
     await expect(entry).toContainText(user.email);

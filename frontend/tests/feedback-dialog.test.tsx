@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../src/auth/AuthContext";
 import { ThemeProvider } from "../src/theme/ThemeContext";
 import { FeedbackDialog } from "../src/components/FeedbackDialog";
-import { SettingsPage } from "../src/pages/SettingsPage";
+import { FeedbackReview } from "../src/components/FeedbackReview";
 import { ApiError } from "../src/api/client";
 import type { FeedbackEntry } from "../src/api/feedback";
 
@@ -128,7 +128,7 @@ describe("FeedbackDialog", () => {
   });
 });
 
-describe("SettingsPage: feedback review (superuser)", () => {
+describe("FeedbackReview (admin area)", () => {
   it("lists submissions with their author and removes them", async () => {
     vi.mocked(listFeedback).mockResolvedValue([
       entry(),
@@ -139,7 +139,7 @@ describe("SettingsPage: feedback review (superuser)", () => {
       <ThemeProvider>
         <AuthProvider>
           <MemoryRouter>
-            <SettingsPage />
+            <FeedbackReview />
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>,
@@ -166,7 +166,7 @@ describe("SettingsPage: feedback review (superuser)", () => {
       <ThemeProvider>
         <AuthProvider>
           <MemoryRouter>
-            <SettingsPage />
+            <FeedbackReview />
           </MemoryRouter>
         </AuthProvider>
       </ThemeProvider>,

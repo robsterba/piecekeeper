@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
 
     # Routers are assembled here to keep module __init__ files import-free
     # (avoids auth.deps -> auth.manager -> workspace.service import cycles).
+    from app.modules.admin.router import router as admin_router
     from app.modules.auth.deps import fastapi_users
     from app.modules.auth.router import router as auth_router
     from app.modules.catalog.router import media_router as catalog_media_router
@@ -99,6 +100,7 @@ def create_app() -> FastAPI:
     app.include_router(recommendations_router, prefix="/api/v1")
     app.include_router(url_ingest_router, prefix="/api/v1")
     app.include_router(feedback_router, prefix="/api/v1")
+    app.include_router(admin_router, prefix="/api/v1")
 
     _mount_spa(app)
     return app

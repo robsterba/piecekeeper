@@ -26,9 +26,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <>
               <Link to="/">Collection</Link>
               <Link to="/discover">Discover</Link>
-              <Link to="/quick-add">Quick Add</Link>
+              {/* The fast path, visually called out: a filled accent button
+                  rather than a header text link. */}
+              <Link to="/quick-add" className="btn">
+                Quick Add
+              </Link>
               <Link to="/speed">Speed</Link>
               <Link to="/settings">Settings</Link>
+              {user?.is_superuser ? <Link to="/admin">Admin</Link> : null}
               <FeedbackDialog />
               <button type="button" className="btn-secondary btn" onClick={() => void logout()}>
                 Log out

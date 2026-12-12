@@ -194,7 +194,8 @@ test.describe("v0.2.0 catalog management", () => {
     expect(confirmed.ok()).toBeTruthy();
 
     await loginViaUi(page, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
-    await page.goto("/settings");
+    // Instance tools live in the admin area (v0.9.2), not Settings.
+    await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Moderation" })).toBeVisible();
 
     // Find the entry and fix its piece count in place.

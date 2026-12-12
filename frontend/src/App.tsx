@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { AppShell } from "./components/AppShell";
 import { AddItemPage } from "./pages/AddItemPage";
+import { AdminPage } from "./pages/AdminPage";
 import { CollectionPage } from "./pages/CollectionPage";
 import { InviteLandingPage } from "./pages/InviteLandingPage";
 import { ItemDetailPage } from "./pages/ItemDetailPage";
@@ -21,6 +22,14 @@ function Protected({ children }: { children: React.ReactElement }) {
   const { user, ready } = useAuth();
   if (!ready) return null;
   if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+/** Superuser-only routes: everyone else bounces to their collection. */
+function AdminOnly({ children }: { children: React.ReactElement }) {
+  const { user, ready } = useAuth();
+  if (!ready) return null;
+  if (!user?.is_superuser) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -131,6 +140,14 @@ export default function App() {
             <Protected>
               <SettingsPage />
             </Protected>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <AdminOnly>
+              <AdminPage />
+            </AdminOnly>
           }
         />
         {/* Public read-only share links (plan §12): valid logged out or in. */}
