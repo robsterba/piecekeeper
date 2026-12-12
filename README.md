@@ -27,7 +27,9 @@ community puzzle catalog.
   catalog → community → async providers
 - Scan-to-verify: puzzlers converge on one verified catalog entry;
   unverified entries can be corrected by anyone, verified ones by flagging
-- Superuser moderation: flag queue, duplicate merges, catalog editing
+- Admin area (/admin): moderation (flag queue, duplicate merges, catalog
+  editing), one-tap verification of unverified entries, feedback review,
+  and account management with admin flagging
 
 **Completions and timing**
 - Log past completions with or without a time
@@ -64,6 +66,10 @@ community puzzle catalog.
 - First name on the profile so members read as people, not email prefixes
 
 **Extras**
+- Feedback: a header box sends bugs, ideas, and questions straight to the
+  instance owner's review queue
+- Quick Add: one hub for add-by-URL and scan/UPC entry, with the panels
+  chosen in Settings
 - Discover: ranked what-to-build-next from the wishlist and the shelf, with
   an optional LLM-written narrative (any OpenAI-compatible endpoint)
 - PWA: installable, offline add queue synced on reconnect, light/dark/AMOLED

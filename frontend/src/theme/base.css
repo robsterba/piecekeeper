@@ -253,6 +253,17 @@ main {
 .dialog-card h2 {
   margin: 0;
 }
+/* The feedback fields stack full width — the pulldown always sits above
+ * the text box, never beside it, at any dialog size. */
+.dialog-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dialog-card select,
+.dialog-card textarea {
+  width: 100%;
+}
 
 /* Household members (v0.8.0 settings) */
 .member-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

@@ -163,7 +163,9 @@ async def confirm_puzzle(
     if puzzle is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Puzzle not found")
     try:
-        puzzle = await service.confirm_puzzle(session, puzzle, user.id, is_superuser=user.is_superuser)
+        puzzle = await service.confirm_puzzle(
+            session, puzzle, user.id, is_superuser=user.is_superuser
+        )
     except service.CatalogStateError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except service.ContributionRightsError as exc:
