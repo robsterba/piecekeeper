@@ -98,12 +98,14 @@ async def resolve(barcode: str) -> MatchOut | None:
             return None  # asked recently and nobody knew: keep the quota
 
         async with httpx.AsyncClient(timeout=settings.upcitemdb_timeout_seconds) as client:
+            answered = False  # any upstream that actually responded
             for upstream in upstreams:
                 try:
                     match = await upstream.lookup(normalized, client)
                 except Exception:  # noqa: BLE001 - a flaky upstream is a miss
                     logger.warning("Upstream %s failed for %s", upstream.name, normalized)
                     continue
+                answered = True
                 if match is None:
                     continue
                 session.add(
@@ -125,8 +127,14 @@ async def resolve(barcode: str) -> MatchOut | None:
                     source=match.source,
                 )
 
-        # No answer anywhere. merge covers both a first miss and a TTL
-        # refresh (onupdate stamps the new ask time).
+        if not answered:
+            # Every upstream failed (rate limit, network): retryable on the
+            # next scan — recording a miss would shelve the barcode for the
+            # whole TTL.
+            return None
+
+        # The upstreams answered and nobody knew. merge covers both a first
+        # miss and a TTL refresh (onupdate stamps the new ask time).
         await session.merge(Miss(barcode=normalized))
         await session.commit()
         return None

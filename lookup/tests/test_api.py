@@ -67,7 +67,9 @@ async def test_unknown_barcode_records_a_cached_miss(client, monkeypatch):
         source="upcitemdb",
     )
     late = FakeUpstream(answer)
-    _fake_upstreams(monkeypatch, [])  # no upstream the first time
+    # The first ask: an upstream is configured but does not know the barcode
+    # yet — a definitive miss, which the cache remembers.
+    _fake_upstreams(monkeypatch, [FakeUpstream(None)])
 
     assert (await client.get("/api/barcode/4901234567890")).status_code == 404
 
@@ -128,6 +130,36 @@ async def test_flaky_upstream_is_a_miss_without_caching(client, monkeypatch):
     response = await client.get("/api/barcode/4905551234567")
     assert response.status_code == 200
     assert response.json()["brand"] == "Buffalo"
+
+
+async def test_all_upstreams_down_leaves_the_barcode_retryable(client, monkeypatch):
+    """A rate-limited or unreachable upstream answered nothing: record no
+    miss, so the next scan can ask again (rate limits reset daily)."""
+    from app.db import get_sessions
+    from app.models import Miss
+
+    class Broken:
+        name = "broken"
+
+        async def lookup(self, barcode: str, client) -> UpstreamMatch | None:  # type: ignore[no-untyped-def]
+            raise RuntimeError("network down")
+
+    _fake_upstreams(monkeypatch, [Broken()])
+
+    assert (await client.get("/api/barcode/4907771234567")).status_code == 404
+    async with get_sessions()() as session:
+        assert (await session.get(Miss, "4907771234567")) is None
+
+    # And when an upstream later answers, the lookup succeeds.
+    answer = UpstreamMatch(
+        brand="Springbok",
+        title="Springbok Puzzle 1000 pcs",
+        piece_count=1000,
+        image_url=None,
+        source="upcitemdb",
+    )
+    _fake_upstreams(monkeypatch, [FakeUpstream(answer)])
+    assert (await client.get("/api/barcode/4907771234567")).status_code == 200
 
 
 async def test_health_and_stats(client):

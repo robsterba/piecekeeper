@@ -14,9 +14,11 @@ sidecar never talks to PieceKeeper's database.
 1. **Corpus hit** → answer instantly (no external call).
 2. **Recent miss** (inside the TTL) → 404 without asking upstream again —
    the free-tier quota is precious.
-3. **Upstreams in order** (UPCitemdb, when a key is configured) → the first
-   hit is inserted into the corpus and returned.
-4. **No answer anywhere** → the miss is recorded and 404 returned.
+3. **Upstreams in order** (UPCitemdb — keyless free tier, or a paid key) →
+   the first hit is inserted into the corpus and returned.
+4. **Upstreams answered but nobody knew** → the miss is recorded and 404
+   returned. If every upstream failed (rate limit, network), nothing is
+   recorded: the next scan asks again.
 
 PieceKeeper treats every answer as an *unverified hint*: a scan that misses
 defers to the worker, the worker asks this sidecar, the hit lands as an
@@ -63,7 +65,7 @@ you ever want a generic barcode cache, and `--source` tags the rows for the
 | Env var | Default | Notes |
 | --- | --- | --- |
 | `LOOKUP_DB_PATH` | `/data/lookup.db` | SQLite file in the mounted volume |
-| `LOOKUP_UPCITEMDB_KEY` | empty | [UPCitemdb](https://www.upcitemdb.com) free-tier key (~100 lookups/day); empty disables upstreams |
+| `LOOKUP_UPCITEMDB_KEY` | empty | UPCitemdb is keyless by default: the EXPLORER tier needs no signup (~100 lookups/day, rate limited per IP). A paid DEV/PRO key only upgrades the quota |
 | `LOOKUP_MISS_TTL_DAYS` | `30` | How long an upstream miss is remembered before re-asking |
 | `LOOKUP_BOOTSTRAP_IMPORT` | empty | Import this TSV on boot when the corpus is empty (e2e uses the shipped sample) |
 | `LOOKUP_PORT` (compose) | `8010` | Host port for the sidecar |

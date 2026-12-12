@@ -22,7 +22,11 @@ class UpstreamMatch:
 
 
 class Upcitemdb:
-    """UPCitemdb /prod/tr endpoint (free tier: ~100 lookups/day)."""
+    """/prod/tr trial endpoint (EXPLORER tier: no signup, ~100 lookups/day).
+
+    The free tier is keyless — rate limits apply per IP. A paid DEV/PRO key
+    (optional) upgrades the quota; it is sent as the user_key header.
+    """
 
     name = "upcitemdb"
     base_url = "https://api.upcitemdb.com/prod/tr"
@@ -30,13 +34,11 @@ class Upcitemdb:
     async def lookup(self, barcode: str, client: httpx.AsyncClient) -> UpstreamMatch | None:
         from app.config import get_settings
 
+        headers = {"accept": "application/json"}
         key = get_settings().upcitemdb_key
-        if not key:
-            return None  # not configured: not an error, just no answer
-        response = await client.get(
-            f"{self.base_url}/{barcode}",
-            headers={"user_key": key, "accept": "application/json"},
-        )
+        if key:
+            headers["user_key"] = key
+        response = await client.get(f"{self.base_url}/{barcode}", headers=headers)
         if response.status_code == 404:
             return None
         if response.status_code == 429:
