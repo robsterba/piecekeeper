@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { confirmPuzzle } from "../api/catalog";
 import { ApiError } from "../api/client";
 import {
   ITEM_STATUSES,
@@ -35,6 +36,7 @@ export function ItemDetailPage() {
   const [storage, setStorage] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingPuzzle, setEditingPuzzle] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
   const reload = useCallback(async () => {
     if (!id) return;
@@ -108,6 +110,22 @@ export function ItemDetailPage() {
       setStatusError(err instanceof ApiError ? err.detail : "Could not save the storage location");
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Admin verification (v0.9.2): superusers may verify any unverified
+  // catalog entry right from the item page — the admin's word counts.
+  async function onVerifyEntry() {
+    if (!item) return;
+    setVerifying(true);
+    setStatusError(null);
+    try {
+      await confirmPuzzle(item.puzzle.id);
+      await reload();
+    } catch (err) {
+      setStatusError(err instanceof ApiError ? err.detail : "Could not verify the entry");
+    } finally {
+      setVerifying(false);
     }
   }
 
@@ -273,7 +291,7 @@ export function ItemDetailPage() {
             Details are locked — flag the entry from the scan screen if something is wrong.
           </p>
         ) : (
-          <div>
+          <div className="form-actions">
             <button
               type="button"
               className="btn btn-secondary"
@@ -281,6 +299,16 @@ export function ItemDetailPage() {
             >
               Edit catalog details
             </button>
+            {!item.puzzle.verified && user?.is_superuser ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={verifying}
+                onClick={() => void onVerifyEntry()}
+              >
+                {verifying ? "Verifying…" : "Verify catalog entry"}
+              </button>
+            ) : null}
           </div>
         )}
       </div>

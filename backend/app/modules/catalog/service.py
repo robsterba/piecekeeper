@@ -227,14 +227,18 @@ async def _is_contributor(session: AsyncSession, puzzle: Puzzle, user_id: uuid.U
     return puzzle.workspace_id in workspace_ids
 
 
-async def confirm_puzzle(session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID) -> Puzzle:
+async def confirm_puzzle(
+    session: AsyncSession, puzzle: Puzzle, user_id: uuid.UUID, is_superuser: bool = False
+) -> Puzzle:
     """Scan-to-confirm (plan §6 step 6): a second puzzler with the box in hand
     verifies a community entry. A workspace never verifies its own
     contribution, and a verified entry is immutable (flag it instead).
+    Superusers may verify any entry — the admin's word counts as
+    verification from the item page (v0.9.2).
     """
     if puzzle.verified:
         raise CatalogStateError("Puzzle is already verified")
-    if await _is_contributor(session, puzzle, user_id):
+    if not is_superuser and await _is_contributor(session, puzzle, user_id):
         raise ContributionRightsError(
             "You cannot verify your own contribution; another puzzler must confirm it"
         )

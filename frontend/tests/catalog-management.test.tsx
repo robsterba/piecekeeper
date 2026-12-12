@@ -21,6 +21,7 @@ vi.mock("../src/api/collection", async (importOriginal) => ({
 
 vi.mock("../src/api/catalog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/api/catalog")>()),
+  confirmPuzzle: vi.fn(),
   correctPuzzle: vi.fn(),
   searchPuzzles: vi.fn(),
   uploadPuzzleImage: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock("../src/api/photos", async (importOriginal) => ({
 
 import { getItem, listCompletions, updateItem } from "../src/api/collection";
 import {
+  confirmPuzzle,
   correctPuzzle,
   listDuplicates,
   listFlags,
@@ -128,6 +130,7 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(getItem).mockReset();
   vi.mocked(listCompletions).mockReset().mockResolvedValue([]);
+  vi.mocked(confirmPuzzle).mockReset();
   vi.mocked(correctPuzzle).mockReset();
   vi.mocked(searchPuzzles).mockReset().mockResolvedValue([]);
   vi.mocked(uploadPuzzleImage).mockReset();
@@ -295,6 +298,72 @@ describe("ItemDetailPage catalog entry card", () => {
     expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
     expect(screen.getByText(/Unverified entry/)).toBeVisible();
     expect(screen.queryByText(/Details are locked/)).toBeNull();
+  });
+
+  it("lets a superuser verify an unverified entry in place", async () => {
+    signIn(true);
+    const verified = makePuzzle({
+      verified: true,
+      verified_at: "2025-12-02T10:00:00Z",
+      verified_by_user_id: "u1",
+    });
+    vi.mocked(getItem)
+      .mockResolvedValueOnce(makeItem(makePuzzle({ verified: false })))
+      .mockResolvedValue(makeItem(verified));
+    vi.mocked(confirmPuzzle).mockResolvedValue(verified);
+
+    renderDetail();
+
+    expect(await screen.findByText(/Unverified entry/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Verify catalog entry" }));
+
+    await waitFor(() => expect(confirmPuzzle).toHaveBeenCalledWith("puzzle-1"));
+    expect(await screen.findByText(/Verified community entry/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Verify catalog entry" })).toBeNull();
+    expect(getItem).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the verify button away from regular users", async () => {
+    signIn(false);
+    vi.mocked(getItem).mockResolvedValue(makeItem(makePuzzle({ verified: false })));
+
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Verify catalog entry" })).toBeNull();
+  });
+
+  it("shows no verify button on an already verified entry", async () => {
+    signIn(true);
+    vi.mocked(getItem).mockResolvedValue(
+      makeItem(
+        makePuzzle({
+          verified: true,
+          verified_at: "2025-12-01T10:00:00Z",
+          verified_by_user_id: "user-2",
+        }),
+      ),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Edit catalog details" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Verify catalog entry" })).toBeNull();
+  });
+
+  it("surfaces the API error when verifying fails", async () => {
+    signIn(true);
+    vi.mocked(getItem).mockResolvedValue(makeItem(makePuzzle({ verified: false })));
+    vi.mocked(confirmPuzzle).mockRejectedValue(
+      new ApiError(409, "Puzzle is already verified"),
+    );
+
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Verify catalog entry" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Verify catalog entry" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Puzzle is already verified");
   });
 });
 

@@ -215,4 +215,40 @@ test.describe("v0.2.0 catalog management", () => {
       page.getByRole("button", { name: "Save catalog entry" }),
     ).toHaveCount(0);
   });
+
+  test("a superuser can verify an unverified entry from the item page", async ({
+    page,
+    request,
+  }) => {
+    // The admin contributes their own entry; nobody else has confirmed it,
+    // so the page offers the one-tap admin verification (v0.9.2).
+    const adminToken = await ensureAdmin(request);
+    const title = marker("Windmill");
+    const { itemId } = await addItem(
+      request,
+      adminToken,
+      title,
+      uniqueBarcode(),
+    );
+
+    await loginViaUi(page, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    await page.goto(`/items/${itemId}`);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByText(/Unverified entry/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Verify catalog entry" }).click();
+
+    // The entry flips to a verified community entry without leaving the page.
+    await expect(page.getByText(/Verified community entry/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Verify catalog entry" }),
+    ).toHaveCount(0);
+
+    // Later specs log in as this admin and count their collection: remove
+    // the item so the shared admin workspace stays pristine.
+    const removed = await request.delete(`/api/v1/collection/items/${itemId}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(removed.ok()).toBeTruthy();
+  });
 });

@@ -74,6 +74,23 @@ async def test_scan_to_confirm_verifies_a_community_entry(api, admin):
     assert body["puzzle"]["id"] == puzzle["id"]
 
 
+async def test_superuser_verifies_any_entry(api, admin):
+    """Admin verification (v0.9.2): superusers may confirm any unverified
+    entry — including their own workspace's contribution, which regular
+    contributors must leave for a second puzzler."""
+    puzzle = await _community_entry(api, admin)
+    assert puzzle["verified"] is False
+
+    response = await api.post(
+        f"/api/v1/catalog/puzzles/{puzzle['id']}/confirm",
+        headers=bearer(admin["tokens"]),
+    )
+    assert response.status_code == 200, response.text
+    verified = response.json()
+    assert verified["verified"] is True
+    assert verified["verified_by_user_id"] == admin["user"]["id"]
+
+
 async def test_confirm_requires_authentication(api, admin):
     contributor = await invited_user(api, admin, "conf3", PASSWORD)
     puzzle = await _community_entry(api, contributor)

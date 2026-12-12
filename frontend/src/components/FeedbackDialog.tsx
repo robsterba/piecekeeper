@@ -81,30 +81,26 @@ export function FeedbackDialog() {
             ) : (
               <form onSubmit={onSubmit}>
                 <h2>Send feedback</h2>
-                <label>
-                  What is this about?
-                  <select
-                    value={kind}
-                    onChange={(event) => setKind(event.target.value as FeedbackKind)}
-                  >
-                    {(Object.keys(KIND_LABELS) as FeedbackKind[]).map((k) => (
-                      <option key={k} value={k}>
-                        {KIND_LABELS[k]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Tell us more
-                  <textarea
-                    rows={5}
-                    maxLength={2000}
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    placeholder="A rough edge, a wish, a question — anything helps."
-                    required
-                  />
-                </label>
+                <select
+                  aria-label="What is this about?"
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value as FeedbackKind)}
+                >
+                  {(Object.keys(KIND_LABELS) as FeedbackKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  aria-label="Tell us more"
+                  rows={5}
+                  maxLength={2000}
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  placeholder="A rough edge, a wish, a question — anything helps."
+                  required
+                />
                 {error ? (
                   <p className="form-error" role="alert">
                     {error}
