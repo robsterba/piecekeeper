@@ -1,9 +1,11 @@
 """Pluggable barcode lookup providers (build plan §6, §14).
 
 A provider is a small adapter class behind a name; ``LOOKUP_PROVIDERS`` lists
-names in priority order. Zero providers ship by default — a paid UPC API
-adapter drops in later by registering here plus an API key setting, with no
-changes anywhere else in the codebase (§14 resolved decision 2).
+names in priority order. One ships today: ``http``, the adapter for the
+optional lookup sidecar (``lookup/`` in this repo, compose profile "lookup")
+that answers from an offline barcode corpus plus optional upstreams. Enabling
+it is config only: ``LOOKUP_PROVIDERS=["http"]`` and ``LOOKUP_HTTP_URL``
+pointing at the sidecar's barcode endpoint.
 
 Provider lookup coverage is expected to be poor for puzzles (§13): the
 pipeline treats every provider result as an unverified hint, and a miss is a
@@ -12,6 +14,8 @@ normal outcome that must never block manual entry.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+
+import httpx
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,49 @@ _registry: dict[str, type[LookupProvider]] = {}
 def register_provider(cls: type[LookupProvider]) -> type[LookupProvider]:
     _registry[cls.name] = cls
     return cls
+
+
+@register_provider
+class HttpLookupProvider(LookupProvider):
+    """Lookup sidecar adapter (v0.10): GET ``{LOOKUP_HTTP_URL}/{barcode}``.
+
+    The sidecar answers from its offline corpus and optional upstreams; its
+    response mirrors ProviderMatch. A 404 is a miss, transport errors and 5xx
+    raise (the worker treats a raise as a miss for this scan, retryable on
+    the next one — the barcode_lookups cache only stores definitive answers).
+    """
+
+    name = "http"
+
+    def __init__(self, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        from app.core.config import get_settings
+
+        settings = get_settings()
+        if not settings.lookup_http_url:
+            raise RuntimeError(
+                'The "http" lookup provider needs LOOKUP_HTTP_URL '
+                "(the sidecar's barcode endpoint base, e.g. http://lookup:8000/api/barcode)"
+            )
+        self._base = settings.lookup_http_url.rstrip("/")
+        self._timeout = settings.lookup_http_timeout_seconds
+        self._transport = transport  # tests inject httpx.MockTransport
+
+    async def lookup(self, barcode: str) -> ProviderMatch | None:
+        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            response = await client.get(f"{self._base}/{barcode}")
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        body = response.json()
+        return ProviderMatch(
+            brand=str(body.get("brand") or ""),
+            title=str(body.get("title") or ""),
+            piece_count=int(body.get("piece_count") or 0),
+            artist=body.get("artist"),
+            dimensions=body.get("dimensions"),
+            image_url=body.get("image_url"),
+            confidence=float(body.get("confidence") or 0.7),
+        )
 
 
 def configured_providers() -> list[LookupProvider]:

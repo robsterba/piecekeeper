@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     media_max_upload_bytes: int = 15 * 1024 * 1024
     # Pluggable barcode lookup providers (§6): adapter names, in priority order.
     lookup_providers: list[str] = []
+    # The "http" provider (lookup sidecar, compose profile "lookup"): base URL
+    # of its barcode endpoint. Empty = the sidecar is not wired up; listing
+    # "http" in lookup_providers without a URL fails fast at call time.
+    lookup_http_url: str = ""
+    lookup_http_timeout_seconds: float = 5.0
     # Add-by-URL fetches: e2e/CI fixture stacks set this so lookups can reach
     # the fixture store page inside the compose network. NEVER enable it where
     # untrusted users can reach the API — it disables the SSRF guard's

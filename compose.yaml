@@ -29,7 +29,10 @@ services:
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/media}
       MEDIA_MAX_UPLOAD_BYTES: ${MEDIA_MAX_UPLOAD_BYTES:-15728640}
+      # Barcode lookup sidecar (compose profile "lookup"): the "http"
+      # provider asks LOOKUP_HTTP_URL. Empty by default — the sidecar is opt-in.
       LOOKUP_PROVIDERS: ${LOOKUP_PROVIDERS:-[]}
+      LOOKUP_HTTP_URL: ${LOOKUP_HTTP_URL:-}
       # Add-by-URL lookups: e2e/CI stacks set this true so the guard lets the
       # api fetch the fixture store page inside the compose network. Leave
       # false everywhere else — it disables the SSRF private-address check.
@@ -58,6 +61,7 @@ services:
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/data/media}
       LOOKUP_PROVIDERS: ${LOOKUP_PROVIDERS:-[]}
+      LOOKUP_HTTP_URL: ${LOOKUP_HTTP_URL:-}
     volumes:
       - media-data:/data/media
     depends_on:
@@ -67,6 +71,33 @@ services:
         condition: service_healthy
     # Same image as api; compose reuses the build.
 
+  # Barcode lookup sidecar (v0.10): offline corpus (Uhtt import) + optional
+  # UPCitemdb upstream, cached in SQLite. Opt-in via `--profile lookup`; see
+  # lookup/README.md for the one-time corpus import.
+  lookup:
+    build:
+      context: .
+      dockerfile: lookup/Dockerfile
+    image: piecekeeper-lookup:local
+    restart: unless-stopped
+    profiles: ["lookup"]
+    environment:
+      LOOKUP_DB_PATH: /data/lookup.db
+      LOOKUP_UPCITEMDB_KEY: ${LOOKUP_UPCITEMDB_KEY:-}
+      # Boot-time import when the corpus is empty (e2e uses the shipped sample).
+      LOOKUP_BOOTSTRAP_IMPORT: ${LOOKUP_BOOTSTRAP_IMPORT:-}
+    volumes:
+      - lookup-data:/data
+    ports:
+      - "${LOOKUP_PORT:-8010}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
 volumes:
   db-data:
   media-data:
+  lookup-data:

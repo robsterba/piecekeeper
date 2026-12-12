@@ -1,0 +1,100 @@
+# PieceKeeper lookup sidecar
+
+A tiny FastAPI service that answers PieceKeeper's barcode scans from an
+**offline corpus** plus optional upstream APIs, caching every answer. It is
+the "community catalog seed": every lookup result — imported or fetched —
+lands in its SQLite corpus, so coverage grows with use and never repeats an
+upstream call.
+
+PieceKeeper talks to it through the built-in `http` lookup provider; the
+sidecar never talks to PieceKeeper's database.
+
+## How it resolves a barcode
+
+1. **Corpus hit** → answer instantly (no external call).
+2. **Recent miss** (inside the TTL) → 404 without asking upstream again —
+   the free-tier quota is precious.
+3. **Upstreams in order** (UPCitemdb, when a key is configured) → the first
+   hit is inserted into the corpus and returned.
+4. **No answer anywhere** → the miss is recorded and 404 returned.
+
+PieceKeeper treats every answer as an *unverified hint*: a scan that misses
+defers to the worker, the worker asks this sidecar, the hit lands as an
+unverified catalog entry, and the next scan resolves locally. Users confirm
+or fix the details, and the community verification flow takes it from there.
+
+## Run it
+
+```bash
+# .env: LOOKUP_PROVIDERS=["http"] and LOOKUP_HTTP_URL are commented out —
+# enable both, then:
+docker compose --profile lookup up -d
+curl http://localhost:8010/health     # {"status":"ok","corpus":0}
+```
+
+`api` and `worker` read the provider config on their next start — if they
+were already running, restart them after flipping the env.
+
+## The one-time corpus import (UhttBarcodeReference)
+
+The [UhttBarcodeReference](https://github.com/papyrussolution/UhttBarcodeReference)
+dump is an open, freely downloadable reference of ~5.7M retail barcodes with
+names, brands, and categories. Import it once, before your first scanning
+session (PieceKeeper caches misses permanently, so a barcode scanned before
+the import will not be re-asked):
+
+```bash
+# 1. Download the full dump (7z) from the repo's Releases page and extract
+#    it (needs 7zip: apt install p7zip-full)
+7z x uhtt_barcode_ref*.7z
+
+# 2. Copy it into the running sidecar and import (puzzle rows only, the
+#    default; ~5,000 of the 5.7M rows look like puzzles)
+docker compose cp uhtt_barcode_ref*.txt lookup:/tmp/dump.tsv
+docker compose exec lookup python -m app.importer /tmp/dump.tsv
+```
+
+Re-running the import is safe (upsert). `--all` keeps non-puzzle rows too if
+you ever want a generic barcode cache, and `--source` tags the rows for the
+`/api/stats` breakdown.
+
+## Configuration
+
+| Env var | Default | Notes |
+| --- | --- | --- |
+| `LOOKUP_DB_PATH` | `/data/lookup.db` | SQLite file in the mounted volume |
+| `LOOKUP_UPCITEMDB_KEY` | empty | [UPCitemdb](https://www.upcitemdb.com) free-tier key (~100 lookups/day); empty disables upstreams |
+| `LOOKUP_MISS_TTL_DAYS` | `30` | How long an upstream miss is remembered before re-asking |
+| `LOOKUP_BOOTSTRAP_IMPORT` | empty | Import this TSV on boot when the corpus is empty (e2e uses the shipped sample) |
+| `LOOKUP_PORT` (compose) | `8010` | Host port for the sidecar |
+
+## API
+
+- `GET /api/barcode/{barcode}` → the match (brand, title, piece_count,
+  artist, dimensions, image_url, confidence, source) or 404
+- `GET /health` → status + corpus size (compose healthcheck)
+- `GET /api/stats` → corpus and miss counts, rows by source
+
+## Development
+
+```bash
+cd lookup
+uv sync
+uv run pytest          # unit tests (SQLite in tmp, no containers)
+uv run ruff check app tests && uv run mypy
+```
+
+The sample corpus at `fixtures/sample-corpus.tsv` doubles as the format
+reference: `ID, UPCEAN, Name, CategoryID, CategoryName, BrandID, BrandName`,
+tab-separated, UTF-8.
+
+## Notes
+
+- Piece counts come from title heuristics (multi-language unit keywords,
+  bare numbers only for puzzle-like rows) — anything the regexes miss shows
+  up as `0` and the user fixes it in PieceKeeper's confirm/fix flow.
+- UhttBarcodeReference publishes no explicit license file; it is fine for
+  private self-hosted use. Re-publishing the corpus as a public database
+  would deserve a closer look first.
+- GEPIR (GS1's free GTIN-owner lookup) is a possible future upstream; it
+  only names the brand owner, so it is left out until that is worth having.

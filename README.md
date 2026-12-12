@@ -25,6 +25,10 @@ community puzzle catalog.
 **Community catalog and scanning**
 - Scan a barcode (phone camera) to add a puzzle; lookup resolves
   catalog → community → async providers
+- Lookup sidecar (opt-in, compose profile `lookup`): an offline barcode
+  corpus (UhttBarcodeReference import) plus an optional UPCitemdb upstream,
+  cached so every answer — imported or fetched — keeps serving; scans
+  enrich into unverified community entries automatically
 - Scan-to-verify: puzzlers converge on one verified catalog entry;
   unverified entries can be corrected by anyone, verified ones by flagging
 - Admin area (/admin): moderation (flag queue, duplicate merges, catalog
@@ -118,7 +122,10 @@ All knobs live in `.env` (see `.env.example` for the full annotated list):
 | `REGISTRATION_MODE` | `open` | `invite` = closed instance (every sign-up needs a token); otherwise tokens only join a family catalog |
 | `API_PORT` | `8000` | Host port for the api container |
 | `STORAGE_BACKEND` | `local` | `local` volume or `s3`/`minio` |
-| `LOOKUP_PROVIDERS` | `[]` | Barcode adapter names in priority order; none ship by default |
+| `LOOKUP_PROVIDERS` | `[]` | Barcode lookup adapters in priority order; `["http"]` enables the lookup sidecar |
+| `LOOKUP_HTTP_URL` | empty | The sidecar's barcode endpoint (required for the `http` provider) |
+| `LOOKUP_UPCITEMDB_KEY` | empty | Sidecar only: UPCitemdb free-tier key; empty disables upstreams |
+| `LOOKUP_PORT` | `8010` | Sidecar only: host port |
 | `URL_LOOKUP_ALLOW_PRIVATE_TARGETS` | `false` | e2e/CI only: lets add-by-URL fetches reach private/container addresses |
 | `RECOMMENDATION_LLM_URL` | empty | OpenAI-compatible chat endpoint; empty disables narratives |
 
@@ -127,6 +134,7 @@ All knobs live in `.env` (see `.env.example` for the full annotated list):
 ```
 backend/   FastAPI app (core/ + modules/), Alembic migrations, tests
 frontend/  React 18 + Vite TypeScript PWA shell
+lookup/    Barcode lookup sidecar (opt-in compose profile; its own README)
 e2e/       Playwright end-to-end tests (desktop + 375px mobile)
 VERSION    Single source of truth for the app version (semver, no v prefix)
 ```

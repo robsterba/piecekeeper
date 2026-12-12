@@ -5,12 +5,13 @@ exercised through fake providers (no real external API exists yet, §14).
 
 import uuid
 
+import httpx
 import pytest
 from sqlalchemy import select
 
 from app.modules.catalog import service
 from app.modules.catalog.models import BarcodeLookup, Puzzle
-from app.modules.catalog.providers import LookupProvider, ProviderMatch
+from app.modules.catalog.providers import HttpLookupProvider, LookupProvider, ProviderMatch
 
 from .conftest import bearer, invited_user
 
@@ -227,3 +228,111 @@ async def test_defer_enqueues_a_real_job(migrated_db):
             )
         ).all()
     assert any(row[0]["barcode"] == barcode for row in rows)
+
+
+# ---- The "http" provider: lookup sidecar adapter (v0.10) --------------------
+
+SIDECAR_HIT = {
+    "brand": "Ravensburger",
+    "title": "Ravensburger Puzzle 1000 pcs. Sunset Over The Harbor",
+    "piece_count": 1000,
+    "artist": None,
+    "dimensions": None,
+    "image_url": None,
+    "confidence": 0.7,
+    "source": "uhtt",
+}
+
+
+def _sidecar_transport(handler):  # type: ignore[no-untyped-def]
+    return httpx.MockTransport(handler)
+
+
+def _wire_sidecar(monkeypatch, url="http://lookup:8000/api/barcode"):  # type: ignore[no-untyped-def]
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "lookup_http_url", url, raising=False)
+    monkeypatch.setattr(get_settings(), "lookup_http_timeout_seconds", 2.0, raising=False)
+
+
+async def test_http_provider_maps_a_sidecar_hit(monkeypatch):
+    _wire_sidecar(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/barcode/4009991234567"
+        return httpx.Response(200, json=SIDECAR_HIT)
+
+    provider = HttpLookupProvider(transport=_sidecar_transport(handler))
+    match = await provider.lookup("4009991234567")
+    assert match == ProviderMatch(
+        brand="Ravensburger",
+        title="Ravensburger Puzzle 1000 pcs. Sunset Over The Harbor",
+        piece_count=1000,
+        artist=None,
+        dimensions=None,
+        image_url=None,
+        confidence=0.7,
+    )
+
+
+async def test_http_provider_returns_none_on_sidecar_miss(monkeypatch):
+    _wire_sidecar(monkeypatch)
+    provider = HttpLookupProvider(transport=_sidecar_transport(lambda r: httpx.Response(404)))
+    assert await provider.lookup("4991234567890") is None
+
+
+async def test_http_provider_raises_on_sidecar_error(monkeypatch):
+    """5xx is a retryable condition: raise, so the worker retries later."""
+    _wire_sidecar(monkeypatch)
+    provider = HttpLookupProvider(transport=_sidecar_transport(lambda r: httpx.Response(503)))
+    with pytest.raises(httpx.HTTPStatusError):
+        await provider.lookup("4991234567890")
+
+
+async def test_http_provider_without_url_fails_fast(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "lookup_http_url", "", raising=False)
+    with pytest.raises(RuntimeError, match="LOOKUP_HTTP_URL"):
+        HttpLookupProvider()
+
+
+async def test_http_provider_end_to_end_creates_a_hint(app, monkeypatch):
+    """The real adapter feeds the real enrichment path: a sidecar hit
+    becomes an unverified catalog entry the next scan resolves locally."""
+    from app.core.db import get_session_factory
+
+    barcode = "4009997654321"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "brand": "Schmidt Spiele",
+                "title": "Schmidt Spiele Puzzle 500 Teile Karussell im Park",
+                "piece_count": 500,
+                "artist": None,
+                "dimensions": None,
+                "image_url": None,
+                "confidence": 0.7,
+                "source": "uhtt",
+            },
+        )
+
+    _wire_sidecar(monkeypatch)
+    provider = HttpLookupProvider(transport=_sidecar_transport(handler))
+    async with get_session_factory()() as session:
+        await service.enrich_barcode(session, barcode, [provider])
+
+    async with get_session_factory()() as session:
+        puzzle = (
+            await session.execute(select(Puzzle).where(Puzzle.barcode == barcode))
+        ).scalar_one()
+        assert puzzle.source == "provider"
+        assert puzzle.brand == "Schmidt Spiele"
+        assert puzzle.piece_count == 500
+        assert puzzle.verified is False
+    row = None
+    async with get_session_factory()() as session:
+        row = await session.get(BarcodeLookup, barcode)
+    assert row is not None and row.found is True and row.provider == "http"

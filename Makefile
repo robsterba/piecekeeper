@@ -41,8 +41,12 @@ logs:
 	docker compose logs -f api worker
 
 e2e:
-	docker compose down -v --remove-orphans
-	URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true docker compose up -d --build --wait
+	docker compose --profile lookup down -v --remove-orphans
+	URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true \
+	LOOKUP_PROVIDERS='["http"]' \
+	LOOKUP_HTTP_URL=http://lookup:8000/api/barcode \
+	LOOKUP_BOOTSTRAP_IMPORT=/app/fixtures/sample-corpus.tsv \
+	docker compose --profile lookup up -d --build --wait
 	cd e2e && npm install && npx playwright install chromium && npx playwright test
 
 # Cloud parity (plan §11/§12 Phase 5): boots the SAME image under the cloud

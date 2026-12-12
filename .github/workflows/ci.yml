@@ -63,6 +63,32 @@ jobs:
       - name: Unit tests (vitest)
         run: npm test -- --run
 
+  lookup:
+    name: Lookup sidecar (lint, typecheck, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lookup
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint (ruff)
+        run: |
+          uv run ruff check app tests
+          uv run ruff format --check app tests
+
+      - name: Typecheck (mypy)
+        run: uv run mypy
+
+      # SQLite-backed: no containers needed, the suite is fast and standalone.
+      - name: Tests (pytest)
+        run: uv run pytest
+
   e2e:
     name: E2E (compose stack, desktop + 375px mobile)
     runs-on: ubuntu-latest
@@ -78,9 +104,14 @@ jobs:
           # E2E only: the add-by-URL tests fetch the fixture store page that
           # the api container itself serves, inside the compose network.
           sed -i "s|^URL_LOOKUP_ALLOW_PRIVATE_TARGETS=.*|URL_LOOKUP_ALLOW_PRIVATE_TARGETS=true|" .env
+          # E2E only: the lookup sidecar runs with its shipped sample corpus so
+          # the scan-to-hint loop is exercised end to end (profile "lookup").
+          sed -i 's|^LOOKUP_PROVIDERS=.*|LOOKUP_PROVIDERS=["http"]|' .env
+          sed -i "s|^#LOOKUP_HTTP_URL=.*|LOOKUP_HTTP_URL=http://lookup:8000/api/barcode|" .env
+          sed -i "s|^#LOOKUP_BOOTSTRAP_IMPORT=.*|LOOKUP_BOOTSTRAP_IMPORT=/app/fixtures/sample-corpus.tsv|" .env
 
       - name: Build and start the stack
-        run: docker compose up -d --build --wait
+        run: docker compose --profile lookup up -d --build --wait
 
       - uses: actions/setup-node@v6
         with:
